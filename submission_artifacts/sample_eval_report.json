@@ -1,0 +1,225 @@
+{
+  "model_evaluated": "gemini-3.5-flash-lite",
+  "total_tasks": 15,
+  "passed_tasks": 13,
+  "failed_tasks": 2,
+  "overall_accuracy_pct": 86.67,
+  "accuracy_by_task_type": {
+    "bar_chart": {
+      "total": 5,
+      "passed": 4,
+      "accuracy_pct": 80.0
+    },
+    "shape_counting": {
+      "total": 5,
+      "passed": 4,
+      "accuracy_pct": 80.0
+    },
+    "table_lookup": {
+      "total": 5,
+      "passed": 5,
+      "accuracy_pct": 100.0
+    }
+  },
+  "failure_mode_analysis": {
+    "Overlapping Object Miscount": 1,
+    "Close-Value / Rank Confusion": 1
+  },
+  "detailed_results": [
+    {
+      "task_id": "task_001",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Alpha",
+      "model_raw_output": "Alpha",
+      "model_normalized": "alpha",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_002",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "How many orange squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "1",
+      "model_raw_output": "1",
+      "model_normalized": "1",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_003",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "In the table, what is the 'Units' value for SKU-962? Reply with ONLY the number.",
+      "ground_truth": "218",
+      "model_raw_output": "218",
+      "model_normalized": "218",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_004",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Gamma",
+      "model_raw_output": "Gamma",
+      "model_normalized": "gamma",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_005",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "How many red circles are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "4",
+      "model_raw_output": "3",
+      "model_normalized": "3",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Overlapping Object Miscount"
+    },
+    {
+      "task_id": "task_006",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "In the table, what is the 'Units' value for SKU-203? Reply with ONLY the number.",
+      "ground_truth": "39",
+      "model_raw_output": "39",
+      "model_normalized": "39",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_007",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Alpha",
+      "model_raw_output": "Alpha",
+      "model_normalized": "alpha",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_008",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "How many orange circles are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "2",
+      "model_raw_output": "2",
+      "model_normalized": "2",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_009",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "In the table, what is the 'Units' value for SKU-771? Reply with ONLY the number.",
+      "ground_truth": "182",
+      "model_raw_output": "182",
+      "model_normalized": "182",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_010",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Eta",
+      "model_raw_output": "Gamma",
+      "model_normalized": "gamma",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Close-Value / Rank Confusion"
+    },
+    {
+      "task_id": "task_011",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "How many orange squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "2",
+      "model_raw_output": "2",
+      "model_normalized": "2",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_012",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-409? Reply with ONLY the number.",
+      "ground_truth": "5104",
+      "model_raw_output": "5104",
+      "model_normalized": "5104",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_013",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Zeta",
+      "model_raw_output": "Zeta",
+      "model_normalized": "zeta",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_014",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "How many green squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "2",
+      "model_raw_output": "2",
+      "model_normalized": "2",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_015",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "model_used": "gemini-3.5-flash-lite",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-278? Reply with ONLY the number.",
+      "ground_truth": "5064",
+      "model_raw_output": "5064",
+      "model_normalized": "5064",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    }
+  ]
+}

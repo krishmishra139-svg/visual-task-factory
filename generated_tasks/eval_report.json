@@ -1,0 +1,148 @@
+{
+  "model_evaluated": "simulated-vision-baseline",
+  "total_tasks": 9,
+  "passed_tasks": 4,
+  "failed_tasks": 5,
+  "overall_accuracy_pct": 44.44,
+  "accuracy_by_task_type": {
+    "bar_chart": {
+      "total": 3,
+      "passed": 0,
+      "accuracy_pct": 0.0
+    },
+    "shape_counting": {
+      "total": 3,
+      "passed": 2,
+      "accuracy_pct": 66.67
+    },
+    "table_lookup": {
+      "total": 3,
+      "passed": 2,
+      "accuracy_pct": 66.67
+    }
+  },
+  "failure_mode_analysis": {
+    "Close-Value / Rank Confusion": 3,
+    "Row-Column Alignment Shift": 1,
+    "Overlapping Object Miscount": 1
+  },
+  "detailed_results": [
+    {
+      "task_id": "task_001",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "model_used": "simulated-vision-baseline",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Alpha",
+      "model_raw_output": "Beta",
+      "model_normalized": "beta",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Close-Value / Rank Confusion"
+    },
+    {
+      "task_id": "task_002",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "model_used": "simulated-vision-baseline",
+      "question": "How many orange squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "1",
+      "model_raw_output": "1",
+      "model_normalized": "1",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_003",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "model_used": "simulated-vision-baseline",
+      "question": "In the table, what is the 'Units' value for SKU-962? Reply with ONLY the number.",
+      "ground_truth": "218",
+      "model_raw_output": "218",
+      "model_normalized": "218",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_004",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "model_used": "simulated-vision-baseline",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Gamma",
+      "model_raw_output": "Theta",
+      "model_normalized": "theta",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Close-Value / Rank Confusion"
+    },
+    {
+      "task_id": "task_005",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "model_used": "simulated-vision-baseline",
+      "question": "How many red circles are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "4",
+      "model_raw_output": "4",
+      "model_normalized": "4",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_006",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "model_used": "simulated-vision-baseline",
+      "question": "In the table, what is the 'Units' value for SKU-203? Reply with ONLY the number.",
+      "ground_truth": "39",
+      "model_raw_output": "37",
+      "model_normalized": "37",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Row-Column Alignment Shift"
+    },
+    {
+      "task_id": "task_007",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "model_used": "simulated-vision-baseline",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Alpha",
+      "model_raw_output": "Zeta",
+      "model_normalized": "zeta",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Close-Value / Rank Confusion"
+    },
+    {
+      "task_id": "task_008",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "model_used": "simulated-vision-baseline",
+      "question": "How many orange circles are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "2",
+      "model_raw_output": "0",
+      "model_normalized": "0",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Overlapping Object Miscount"
+    },
+    {
+      "task_id": "task_009",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "model_used": "simulated-vision-baseline",
+      "question": "In the table, what is the 'Units' value for SKU-771? Reply with ONLY the number.",
+      "ground_truth": "182",
+      "model_raw_output": "182",
+      "model_normalized": "182",
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    }
+  ]
+}
