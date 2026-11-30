@@ -1,9 +1,8 @@
 import json
-import os
 import random
 from pathlib import Path
 import matplotlib.pyplot as plt
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 CATEGORIES = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta"]
 COLORS = {
@@ -16,17 +15,14 @@ COLORS = {
 
 
 def generate_bar_chart(task_id: str, out_dir: Path, difficulty: str) -> dict:
-    """Generates a synthetic bar chart with guaranteed ground-truth answers."""
+    """Generates a synthetic bar chart with strictly unique values and unambiguous ground truth."""
     num_bars = {"easy": 4, "medium": 6, "hard": 8}[difficulty]
     labels = random.sample(CATEGORIES, num_bars)
 
     if difficulty == "hard":
-        # Close values and rotated labels create realistic visual edge cases
-        base = random.randint(40, 80)
-        values = [base + random.choice([-4, -2, -1, 1, 2, 3, 5]) for _ in range(num_bars)]
-        # Ensure a unique maximum so ground truth is unambiguous
-        max_idx = random.randint(0, num_bars - 1)
-        values[max_idx] = max(values) + 2
+        # Sample strictly unique integers within a tight 12-point window (no ties possible)
+        base = random.randint(50, 80)
+        values = random.sample(range(base - 6, base + 7), num_bars)
     else:
         values = random.sample(range(15, 95), num_bars)
 
@@ -52,19 +48,16 @@ def generate_bar_chart(task_id: str, out_dir: Path, difficulty: str) -> dict:
     plt.savefig(img_path)
     plt.close(fig)
 
-    # Pick question variant based on difficulty
     if difficulty == "hard":
         sorted_pairs = sorted(zip(labels, values), key=lambda x: x[1], reverse=True)
         second_highest_label = sorted_pairs[1][0]
         question = "Which category has the SECOND highest bar value? Reply with ONLY the category name."
         answer = second_highest_label
-        answer_type = "exact_string"
     else:
         max_val = max(values)
         tallest_label = labels[values.index(max_val)]
         question = "Which category has the tallest bar? Reply with ONLY the category name."
         answer = tallest_label
-        answer_type = "exact_string"
 
     return {
         "task_id": task_id,
@@ -73,39 +66,57 @@ def generate_bar_chart(task_id: str, out_dir: Path, difficulty: str) -> dict:
         "image_path": str(img_path),
         "question": question,
         "ground_truth": str(answer),
-        "answer_type": answer_type,
+        "answer_type": "exact_string",
         "metadata": {"labels": labels, "values": values},
     }
 
 
+def _find_non_overlapping_pos(placed: list[tuple[int, int, int]], width: int, height: int, size: int, min_gap: int) -> tuple[int, int] | None:
+    """Finds a valid (x, y) coordinate that never overlaps existing shapes."""
+    for _ in range(250):
+        x = random.randint(25, width - 25 - size)
+        y = random.randint(25, height - 25 - size)
+        # Bounding-box separation check guarantees 100% visibility of every shape
+        if all(
+            (x + size + min_gap <= px) or (px + psize + min_gap <= x) or
+            (y + size + min_gap <= py) or (py + psize + min_gap <= y)
+            for px, py, psize in placed
+        ):
+            return x, y
+    return None
+
+
 def generate_shape_counting(task_id: str, out_dir: Path, difficulty: str) -> dict:
-    """Generates an image with colored circles and squares to test visual counting."""
-    width, height = 500, 400
+    """Generates non-overlapping colored shapes so every target object has 100% visual evidence."""
+    width, height = 560, 420
     img = Image.new("RGB", (width, height), (248, 249, 250))
     draw = ImageDraw.Draw(img)
 
-    total_shapes = {"easy": 8, "medium": 15, "hard": 24}[difficulty]
+    requested_shapes = {"easy": 8, "medium": 15, "hard": 22}[difficulty]
+    min_gap = {"easy": 12, "medium": 8, "hard": 4}[difficulty]
     target_color = random.choice(list(COLORS.keys()))
     target_shape = random.choice(["circle", "square"])
 
-    placed = []
+    placed: list[tuple[int, int, int]] = []
     target_count = 0
 
-    for _ in range(total_shapes):
-        shape = random.choice(["circle", "square"])
-        color_name = random.choice(list(COLORS.keys()))
-        size = random.randint(22, 36) if difficulty != "hard" else random.randint(16, 28)
+    for i in range(requested_shapes):
+        # Guarantee at least one target object on the first placement
+        if i == 0:
+            shape, color_name = target_shape, target_color
+        else:
+            shape = random.choice(["circle", "square"])
+            color_name = random.choice(list(COLORS.keys()))
 
-        # Keep shapes inside canvas; allow partial overlap on hard mode
-        for _attempt in range(30):
-            x = random.randint(30, width - 30 - size)
-            y = random.randint(30, height - 30 - size)
-            min_dist = 12 if difficulty == "hard" else size + 8
-            if all(abs(x - px) > min_dist or abs(y - py) > min_dist for px, py in placed):
-                placed.append((x, y))
-                break
+        size = random.randint(24, 36) if difficulty != "hard" else random.randint(18, 26)
+        pos = _find_non_overlapping_pos(placed, width, height, size, min_gap)
+        if pos is None:
+            continue  # Never draw an overlapping/hidden shape
 
+        x, y = pos
+        placed.append((x, y, size))
         rgb = COLORS[color_name]
+
         if shape == "circle":
             draw.ellipse([x, y, x + size, y + size], fill=rgb, outline=(20, 20, 20), width=2)
         else:
@@ -113,16 +124,6 @@ def generate_shape_counting(task_id: str, out_dir: Path, difficulty: str) -> dic
 
         if shape == target_shape and color_name == target_color:
             target_count += 1
-
-    # Guarantee at least 1 target object exists
-    if target_count == 0:
-        x, y, size = 220, 180, 28
-        rgb = COLORS[target_color]
-        if target_shape == "circle":
-            draw.ellipse([x, y, x + size, y + size], fill=rgb, outline=(20, 20, 20), width=2)
-        else:
-            draw.rectangle([x, y, x + size, y + size], fill=rgb, outline=(20, 20, 20), width=2)
-        target_count = 1
 
     img_filename = f"{task_id}_shapes.png"
     img_path = out_dir / img_filename
@@ -137,7 +138,12 @@ def generate_shape_counting(task_id: str, out_dir: Path, difficulty: str) -> dic
         "question": question,
         "ground_truth": str(target_count),
         "answer_type": "integer",
-        "metadata": {"target_color": target_color, "target_shape": target_shape, "total_shapes": total_shapes},
+        "metadata": {
+            "target_color": target_color,
+            "target_shape": target_shape,
+            "placed_shapes": len(placed),
+            "non_overlapping_verified": True,
+        },
     }
 
 
@@ -167,7 +173,6 @@ def generate_table_lookup(task_id: str, out_dir: Path, difficulty: str) -> dict:
     table.set_fontsize(9 if difficulty == "hard" else 10)
     table.scale(1, 1.35 if difficulty == "hard" else 1.6)
 
-    # Subtle row shading
     for (r, c), cell in table.get_celld().items():
         if r == 0:
             cell.set_facecolor("#212529")
