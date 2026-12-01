@@ -9,7 +9,15 @@ from evaluator import grade_response, evaluate_dataset, query_gemini, compare_mo
 def validate_manifest_schema(manifest_path: Path) -> list[dict]:
     """Strict manifest integrity verifier catching missing fields, duplicate IDs, and missing/corrupted images."""
     tasks = json.loads(manifest_path.read_text(encoding="utf-8"))
-    required_keys = {"task_id", "task_type", "difficulty", "image_path", "question", "ground_truth", "answer_type"}
+    required_keys = {
+        "task_id",
+        "task_type",
+        "difficulty",
+        "image_path",
+        "question",
+        "ground_truth",
+        "answer_type",
+    }
     seen_ids = set()
 
     for task in tasks:
@@ -23,7 +31,6 @@ def validate_manifest_schema(manifest_path: Path) -> list[dict]:
         img_path = Path(task["image_path"])
         if not img_path.exists():
             raise FileNotFoundError(f"Missing image file: {img_path}")
-        # Verify image can be decoded cleanly (catches corrupted PNGs)
         with Image.open(img_path) as im:
             im.verify()
 
@@ -65,12 +72,10 @@ def test_mutation_catches_missing_and_corrupted_images(tmp_path):
     manifest_file = tmp_path / "manifest.json"
     tasks = json.loads(manifest_file.read_text(encoding="utf-8"))
 
-    # Corrupt the first image file
     Path(tasks[0]["image_path"]).write_bytes(b"NOT_A_VALID_PNG_HEADER")
     with pytest.raises((UnidentifiedImageError, OSError)):
         validate_manifest_schema(manifest_file)
 
-    # Delete the image file completely
     Path(tasks[0]["image_path"]).unlink()
     with pytest.raises(FileNotFoundError):
         validate_manifest_schema(manifest_file)
@@ -82,13 +87,11 @@ def test_mutation_catches_duplicate_ids_and_missing_fields(tmp_path):
     manifest_file = tmp_path / "manifest.json"
     tasks = json.loads(manifest_file.read_text(encoding="utf-8"))
 
-    # Inject duplicate task_id
     tasks[1]["task_id"] = tasks[0]["task_id"]
     manifest_file.write_text(json.dumps(tasks), encoding="utf-8")
     with pytest.raises(ValueError, match="Duplicate task_id"):
         validate_manifest_schema(manifest_file)
 
-    # Inject missing ground_truth field
     del tasks[1]["ground_truth"]
     manifest_file.write_text(json.dumps(tasks), encoding="utf-8")
     with pytest.raises(ValueError, match="Missing required manifest fields"):
@@ -118,4 +121,57 @@ def test_multi_provider_adapters_receive_identical_inputs(tmp_path, monkeypatch)
             "model_id": model_name,
             "text": "Alpha",
             "latency_ms": 410.0,
-            "token_usage
+            "token_usage": {"input_tokens": 500, "output_tokens": 2},
+            "error": None,
+        }
+
+    def fake_openai(img, q, model_name="gpt-6.1-terra"):
+        seen_calls.append(("openai", model_name, img, q))
+        return {
+            "provider": "openai",
+            "model_id": model_name,
+            "text": "Alpha",
+            "latency_ms": 520.0,
+            "token_usage": {"input_tokens": 510, "output_tokens": 2},
+            "error": None,
+        }
+
+    def fake_anthropic(img, q, model_name="claude-sonnet-5-5"):
+        seen_calls.append(("anthropic", model_name, img, q))
+        return {
+            "provider": "anthropic",
+            "model_id": model_name,
+            "text": "Alpha",
+            "latency_ms": 480.0,
+            "token_usage": {"input_tokens": 495, "output_tokens": 2},
+            "error": None,
+        }
+
+    monkeypatch.setattr("evaluator.query_gemini", fake_gemini)
+    monkeypatch.setattr("evaluator.query_openai", fake_openai)
+    monkeypatch.setattr("evaluator.query_anthropic", fake_anthropic)
+
+    comp_path = str(tmp_path / "comparison.json")
+    summary = compare_models(
+        manifest_path=manifest,
+        models=["gemini-3.5-flash-lite", "gpt-6.1-terra", "claude-sonnet-5-5"],
+        comparison_path=comp_path,
+        dry_run=False,
+    )
+    assert len(summary["models_compared"]) == 3
+
+    gemini_inputs = [(img, q) for p, _, img, q in seen_calls if p == "gemini"]
+    openai_inputs = [(img, q) for p, _, img, q in seen_calls if p == "openai"]
+    anthropic_inputs = [(img, q) for p, _, img, q in seen_calls if p == "anthropic"]
+    assert gemini_inputs == openai_inputs == anthropic_inputs
+
+
+def test_end_to_end_dry_run_pipeline(tmp_path):
+    """Verifies full end-to-end pipeline execution and report generation."""
+    generate_dataset(count=6, difficulty="hard", output_dir=str(tmp_path), seed=7)
+    manifest = tmp_path / "manifest.json"
+    report_file = tmp_path / "report.json"
+    report = evaluate_dataset(manifest_path=str(manifest), report_path=str(report_file), dry_run=True)
+    assert report_file.exists()
+    assert report["total_tasks"] == 6
+    assert 0.0 <= report["overall_accuracy_pct"] <= 100.0
