@@ -1,14 +1,13 @@
 import json
 from pathlib import Path
-from unittest.mock import patch
 import pytest
 from PIL import Image, UnidentifiedImageError
 from generator import generate_dataset
-from evaluator import grade_response, evaluate_dataset, query_gemini
+from evaluator import grade_response, evaluate_dataset, query_gemini, compare_models
 
 
 def validate_manifest_schema(manifest_path: Path) -> list[dict]:
-    """Strict manifest integrity verifier catching missing fields, duplicate IDs, and missing images."""
+    """Strict manifest integrity verifier catching missing fields, duplicate IDs, and missing/corrupted images."""
     tasks = json.loads(manifest_path.read_text(encoding="utf-8"))
     required_keys = {"task_id", "task_type", "difficulty", "image_path", "question", "ground_truth", "answer_type"}
     seen_ids = set()
@@ -33,7 +32,7 @@ def validate_manifest_schema(manifest_path: Path) -> list[dict]:
 
 def test_generator_creates_valid_unambiguous_tasks(tmp_path):
     """Verifies non-overlapping shapes, tie-free bar charts, and valid manifest schema."""
-    tasks = generate_dataset(count=12, difficulty="hard", output_dir=str(tmp_path), seed=101)
+    generate_dataset(count=12, difficulty="hard", output_dir=str(tmp_path), seed=101)
     validated = validate_manifest_schema(tmp_path / "manifest.json")
     assert len(validated) == 12
 
@@ -97,7 +96,7 @@ def test_mutation_catches_duplicate_ids_and_missing_fields(tmp_path):
 
 
 def test_api_failure_and_missing_key_handling(tmp_path, monkeypatch):
-    """Verifies clean error handling when API key is missing or API returns fatal error."""
+    """Verifies clean error handling when API key is missing."""
     generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=11)
     img_path = str(tmp_path / "task_001_bar.png")
 
@@ -106,12 +105,17 @@ def test_api_failure_and_missing_key_handling(tmp_path, monkeypatch):
         query_gemini(img_path, "Which bar is tallest?")
 
 
-def test_end_to_end_dry_run_pipeline(tmp_path):
-    """Verifies full end-to-end pipeline execution and report generation."""
-    generate_dataset(count=6, difficulty="hard", output_dir=str(tmp_path), seed=7)
-    manifest = tmp_path / "manifest.json"
-    report_file = tmp_path / "report.json"
-    report = evaluate_dataset(manifest_path=str(manifest), report_path=str(report_file), dry_run=True)
-    assert report_file.exists()
-    assert report["total_tasks"] == 6
-    assert 0.0 <= report["overall_accuracy_pct"] <= 100.0
+def test_multi_provider_adapters_receive_identical_inputs(tmp_path, monkeypatch):
+    """Verifies Gemini, OpenAI, and Anthropic adapters receive identical image & question payloads."""
+    generate_dataset(count=3, difficulty="hard", output_dir=str(tmp_path), seed=21)
+    manifest = str(tmp_path / "manifest.json")
+    seen_calls = []
+
+    def fake_gemini(img, q, model_name="gemini-3.5-flash-lite"):
+        seen_calls.append(("gemini", model_name, img, q))
+        return {
+            "provider": "google-gemini",
+            "model_id": model_name,
+            "text": "Alpha",
+            "latency_ms": 410.0,
+            "token_usage
