@@ -5,7 +5,7 @@
     "difficulty": "hard",
     "image_path": "generated_tasks\\task_001_bar.png",
     "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
-    "ground_truth": "Alpha",
+    "ground_truth": "Beta",
     "answer_type": "exact_string",
     "metadata": {
       "labels": [
@@ -19,14 +19,14 @@
         "Delta"
       ],
       "values": [
-        78,
         76,
-        75,
-        70,
-        70,
-        70,
+        73,
+        66,
+        74,
+        71,
+        65,
         72,
-        72
+        77
       ]
     }
   },
@@ -35,13 +35,14 @@
     "task_type": "shape_counting",
     "difficulty": "hard",
     "image_path": "generated_tasks\\task_002_shapes.png",
-    "question": "How many orange squares are in the image? Reply with ONLY a single integer.",
-    "ground_truth": "1",
+    "question": "How many purple squares are in the image? Reply with ONLY a single integer.",
+    "ground_truth": "7",
     "answer_type": "integer",
     "metadata": {
-      "target_color": "orange",
+      "target_color": "purple",
       "target_shape": "square",
-      "total_shapes": 24
+      "placed_shapes": 22,
+      "non_overlapping_verified": true
     }
   },
   {
@@ -49,12 +50,12 @@
     "task_type": "table_lookup",
     "difficulty": "hard",
     "image_path": "generated_tasks\\task_003_table.png",
-    "question": "In the table, what is the 'Units' value for SKU-962? Reply with ONLY the number.",
-    "ground_truth": "218",
+    "question": "In the table, what is the 'Revenue ($)' value for SKU-215? Reply with ONLY the number.",
+    "ground_truth": "4510",
     "answer_type": "integer",
     "metadata": {
-      "target_sku": "SKU-962",
-      "column": "Units"
+      "target_sku": "SKU-215",
+      "column": "Revenue ($)"
     }
   },
   {
@@ -63,28 +64,28 @@
     "difficulty": "hard",
     "image_path": "generated_tasks\\task_004_bar.png",
     "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
-    "ground_truth": "Gamma",
+    "ground_truth": "Beta",
     "answer_type": "exact_string",
     "metadata": {
       "labels": [
-        "Gamma",
-        "Zeta",
         "Delta",
-        "Epsilon",
+        "Alpha",
         "Beta",
+        "Epsilon",
         "Eta",
         "Theta",
-        "Alpha"
+        "Zeta",
+        "Gamma"
       ],
       "values": [
+        76,
+        70,
         79,
-        77,
-        77,
-        72,
-        77,
-        81,
         75,
-        77
+        80,
+        78,
+        77,
+        72
       ]
     }
   },
@@ -93,13 +94,14 @@
     "task_type": "shape_counting",
     "difficulty": "hard",
     "image_path": "generated_tasks\\task_005_shapes.png",
-    "question": "How many red circles are in the image? Reply with ONLY a single integer.",
-    "ground_truth": "4",
+    "question": "How many green squares are in the image? Reply with ONLY a single integer.",
+    "ground_truth": "1",
     "answer_type": "integer",
     "metadata": {
-      "target_color": "red",
-      "target_shape": "circle",
-      "total_shapes": 24
+      "target_color": "green",
+      "target_shape": "square",
+      "placed_shapes": 22,
+      "non_overlapping_verified": true
     }
   },
   {
@@ -107,12 +109,12 @@
     "task_type": "table_lookup",
     "difficulty": "hard",
     "image_path": "generated_tasks\\task_006_table.png",
-    "question": "In the table, what is the 'Units' value for SKU-203? Reply with ONLY the number.",
-    "ground_truth": "39",
+    "question": "In the table, what is the 'Revenue ($)' value for SKU-709? Reply with ONLY the number.",
+    "ground_truth": "3675",
     "answer_type": "integer",
     "metadata": {
-      "target_sku": "SKU-203",
-      "column": "Units"
+      "target_sku": "SKU-709",
+      "column": "Revenue ($)"
     }
   },
   {
@@ -121,28 +123,28 @@
     "difficulty": "hard",
     "image_path": "generated_tasks\\task_007_bar.png",
     "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
-    "ground_truth": "Alpha",
+    "ground_truth": "Theta",
     "answer_type": "exact_string",
     "metadata": {
       "labels": [
-        "Epsilon",
         "Gamma",
         "Theta",
+        "Alpha",
         "Beta",
         "Eta",
-        "Alpha",
+        "Epsilon",
         "Zeta",
         "Delta"
       ],
       "values": [
-        63,
-        52,
-        52,
-        59,
-        57,
-        61,
-        55,
-        52
+        78,
+        81,
+        74,
+        79,
+        82,
+        70,
+        75,
+        80
       ]
     }
   },
@@ -151,13 +153,14 @@
     "task_type": "shape_counting",
     "difficulty": "hard",
     "image_path": "generated_tasks\\task_008_shapes.png",
-    "question": "How many orange circles are in the image? Reply with ONLY a single integer.",
-    "ground_truth": "2",
+    "question": "How many purple circles are in the image? Reply with ONLY a single integer.",
+    "ground_truth": "4",
     "answer_type": "integer",
     "metadata": {
-      "target_color": "orange",
+      "target_color": "purple",
       "target_shape": "circle",
-      "total_shapes": 24
+      "placed_shapes": 22,
+      "non_overlapping_verified": true
     }
   },
   {
@@ -165,12 +168,130 @@
     "task_type": "table_lookup",
     "difficulty": "hard",
     "image_path": "generated_tasks\\task_009_table.png",
-    "question": "In the table, what is the 'Units' value for SKU-771? Reply with ONLY the number.",
-    "ground_truth": "182",
+    "question": "In the table, what is the 'Revenue ($)' value for SKU-439? Reply with ONLY the number.",
+    "ground_truth": "4212",
     "answer_type": "integer",
     "metadata": {
-      "target_sku": "SKU-771",
-      "column": "Units"
+      "target_sku": "SKU-439",
+      "column": "Revenue ($)"
+    }
+  },
+  {
+    "task_id": "task_010",
+    "task_type": "bar_chart",
+    "difficulty": "hard",
+    "image_path": "generated_tasks\\task_010_bar.png",
+    "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+    "ground_truth": "Eta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "labels": [
+        "Gamma",
+        "Zeta",
+        "Alpha",
+        "Theta",
+        "Epsilon",
+        "Eta",
+        "Delta",
+        "Beta"
+      ],
+      "values": [
+        63,
+        54,
+        53,
+        51,
+        60,
+        62,
+        58,
+        55
+      ]
+    }
+  },
+  {
+    "task_id": "task_011",
+    "task_type": "shape_counting",
+    "difficulty": "hard",
+    "image_path": "generated_tasks\\task_011_shapes.png",
+    "question": "How many orange squares are in the image? Reply with ONLY a single integer.",
+    "ground_truth": "2",
+    "answer_type": "integer",
+    "metadata": {
+      "target_color": "orange",
+      "target_shape": "square",
+      "placed_shapes": 22,
+      "non_overlapping_verified": true
+    }
+  },
+  {
+    "task_id": "task_012",
+    "task_type": "table_lookup",
+    "difficulty": "hard",
+    "image_path": "generated_tasks\\task_012_table.png",
+    "question": "In the table, what is the 'Revenue ($)' value for SKU-330? Reply with ONLY the number.",
+    "ground_truth": "3135",
+    "answer_type": "integer",
+    "metadata": {
+      "target_sku": "SKU-330",
+      "column": "Revenue ($)"
+    }
+  },
+  {
+    "task_id": "task_013",
+    "task_type": "bar_chart",
+    "difficulty": "hard",
+    "image_path": "generated_tasks\\task_013_bar.png",
+    "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+    "ground_truth": "Gamma",
+    "answer_type": "exact_string",
+    "metadata": {
+      "labels": [
+        "Delta",
+        "Alpha",
+        "Epsilon",
+        "Beta",
+        "Eta",
+        "Gamma",
+        "Zeta",
+        "Theta"
+      ],
+      "values": [
+        78,
+        69,
+        74,
+        77,
+        75,
+        79,
+        80,
+        73
+      ]
+    }
+  },
+  {
+    "task_id": "task_014",
+    "task_type": "shape_counting",
+    "difficulty": "hard",
+    "image_path": "generated_tasks\\task_014_shapes.png",
+    "question": "How many orange circles are in the image? Reply with ONLY a single integer.",
+    "ground_truth": "3",
+    "answer_type": "integer",
+    "metadata": {
+      "target_color": "orange",
+      "target_shape": "circle",
+      "placed_shapes": 22,
+      "non_overlapping_verified": true
+    }
+  },
+  {
+    "task_id": "task_015",
+    "task_type": "table_lookup",
+    "difficulty": "hard",
+    "image_path": "generated_tasks\\task_015_table.png",
+    "question": "In the table, what is the 'Revenue ($)' value for SKU-931? Reply with ONLY the number.",
+    "ground_truth": "4212",
+    "answer_type": "integer",
+    "metadata": {
+      "target_sku": "SKU-931",
+      "column": "Revenue ($)"
     }
   }
 ]

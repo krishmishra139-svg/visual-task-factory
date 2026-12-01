@@ -1,0 +1,337 @@
+{
+  "provider": "simulated",
+  "model_evaluated": "gpt-6.1-terra",
+  "total_tasks": 15,
+  "passed_tasks": 12,
+  "failed_tasks": 3,
+  "api_errors": 0,
+  "overall_accuracy_pct": 80.0,
+  "avg_latency_ms": 595.7,
+  "total_token_usage": {
+    "input_tokens": 8229,
+    "output_tokens": 71
+  },
+  "accuracy_by_task_type": {
+    "bar_chart": {
+      "total": 5,
+      "passed": 4,
+      "accuracy_pct": 80.0
+    },
+    "shape_counting": {
+      "total": 5,
+      "passed": 5,
+      "accuracy_pct": 100.0
+    },
+    "table_lookup": {
+      "total": 5,
+      "passed": 3,
+      "accuracy_pct": 60.0
+    }
+  },
+  "failure_mode_analysis": {
+    "Row-Column Alignment Shift": 2,
+    "Close-Value / Rank Confusion": 1
+  },
+  "detailed_results": [
+    {
+      "task_id": "task_001",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Beta",
+      "model_raw_output": "Beta",
+      "model_normalized": "beta",
+      "latency_ms": 668.9,
+      "token_usage": {
+        "input_tokens": 656,
+        "output_tokens": 4
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_002",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "How many purple squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "7",
+      "model_raw_output": "7",
+      "model_normalized": "7",
+      "latency_ms": 637.1,
+      "token_usage": {
+        "input_tokens": 433,
+        "output_tokens": 8
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_003",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-215? Reply with ONLY the number.",
+      "ground_truth": "4510",
+      "model_raw_output": "4510",
+      "model_normalized": "4510",
+      "latency_ms": 478.7,
+      "token_usage": {
+        "input_tokens": 463,
+        "output_tokens": 2
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_004",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Beta",
+      "model_raw_output": "Beta",
+      "model_normalized": "beta",
+      "latency_ms": 666.4,
+      "token_usage": {
+        "input_tokens": 530,
+        "output_tokens": 8
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_005",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "How many green squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "1",
+      "model_raw_output": "1",
+      "model_normalized": "1",
+      "latency_ms": 321.7,
+      "token_usage": {
+        "input_tokens": 648,
+        "output_tokens": 2
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_006",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-709? Reply with ONLY the number.",
+      "ground_truth": "3675",
+      "model_raw_output": "3673",
+      "model_normalized": "3673",
+      "latency_ms": 972.6,
+      "token_usage": {
+        "input_tokens": 529,
+        "output_tokens": 8
+      },
+      "error": null,
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Row-Column Alignment Shift"
+    },
+    {
+      "task_id": "task_007",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Theta",
+      "model_raw_output": "Eta",
+      "model_normalized": "eta",
+      "latency_ms": 645.2,
+      "token_usage": {
+        "input_tokens": 432,
+        "output_tokens": 8
+      },
+      "error": null,
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Close-Value / Rank Confusion"
+    },
+    {
+      "task_id": "task_008",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "How many purple circles are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "4",
+      "model_raw_output": "4",
+      "model_normalized": "4",
+      "latency_ms": 399.8,
+      "token_usage": {
+        "input_tokens": 655,
+        "output_tokens": 3
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_009",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-439? Reply with ONLY the number.",
+      "ground_truth": "4212",
+      "model_raw_output": "4212",
+      "model_normalized": "4212",
+      "latency_ms": 625.3,
+      "token_usage": {
+        "input_tokens": 529,
+        "output_tokens": 2
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_010",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Eta",
+      "model_raw_output": "Eta",
+      "model_normalized": "eta",
+      "latency_ms": 871.6,
+      "token_usage": {
+        "input_tokens": 555,
+        "output_tokens": 4
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_011",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "How many orange squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "2",
+      "model_raw_output": "2",
+      "model_normalized": "2",
+      "latency_ms": 372.9,
+      "token_usage": {
+        "input_tokens": 619,
+        "output_tokens": 2
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_012",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-330? Reply with ONLY the number.",
+      "ground_truth": "3135",
+      "model_raw_output": "3135",
+      "model_normalized": "3135",
+      "latency_ms": 667.4,
+      "token_usage": {
+        "input_tokens": 621,
+        "output_tokens": 5
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_013",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Gamma",
+      "model_raw_output": "Gamma",
+      "model_normalized": "gamma",
+      "latency_ms": 714.3,
+      "token_usage": {
+        "input_tokens": 427,
+        "output_tokens": 2
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_014",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "How many orange circles are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "3",
+      "model_raw_output": "3",
+      "model_normalized": "3",
+      "latency_ms": 493.1,
+      "token_usage": {
+        "input_tokens": 491,
+        "output_tokens": 8
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_015",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-931? Reply with ONLY the number.",
+      "ground_truth": "4212",
+      "model_raw_output": "4214",
+      "model_normalized": "4214",
+      "latency_ms": 401.2,
+      "token_usage": {
+        "input_tokens": 641,
+        "output_tokens": 5
+      },
+      "error": null,
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Row-Column Alignment Shift"
+    }
+  ]
+}

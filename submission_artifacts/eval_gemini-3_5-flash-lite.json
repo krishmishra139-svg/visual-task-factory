@@ -1,0 +1,338 @@
+{
+  "provider": "simulated",
+  "model_evaluated": "gemini-3.5-flash-lite",
+  "total_tasks": 15,
+  "passed_tasks": 8,
+  "failed_tasks": 7,
+  "api_errors": 0,
+  "overall_accuracy_pct": 53.33,
+  "avg_latency_ms": 625.6,
+  "total_token_usage": {
+    "input_tokens": 8232,
+    "output_tokens": 75
+  },
+  "accuracy_by_task_type": {
+    "bar_chart": {
+      "total": 5,
+      "passed": 2,
+      "accuracy_pct": 40.0
+    },
+    "shape_counting": {
+      "total": 5,
+      "passed": 4,
+      "accuracy_pct": 80.0
+    },
+    "table_lookup": {
+      "total": 5,
+      "passed": 2,
+      "accuracy_pct": 40.0
+    }
+  },
+  "failure_mode_analysis": {
+    "Close-Value / Rank Confusion": 3,
+    "Row-Column Alignment Shift": 3,
+    "Attribute-Shape Counting Error": 1
+  },
+  "detailed_results": [
+    {
+      "task_id": "task_001",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Beta",
+      "model_raw_output": "Epsilon",
+      "model_normalized": "epsilon",
+      "latency_ms": 358.9,
+      "token_usage": {
+        "input_tokens": 422,
+        "output_tokens": 2
+      },
+      "error": null,
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Close-Value / Rank Confusion"
+    },
+    {
+      "task_id": "task_002",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "How many purple squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "7",
+      "model_raw_output": "7",
+      "model_normalized": "7",
+      "latency_ms": 693.8,
+      "token_usage": {
+        "input_tokens": 470,
+        "output_tokens": 5
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_003",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-215? Reply with ONLY the number.",
+      "ground_truth": "4510",
+      "model_raw_output": "4510",
+      "model_normalized": "4510",
+      "latency_ms": 472.5,
+      "token_usage": {
+        "input_tokens": 628,
+        "output_tokens": 7
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_004",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Beta",
+      "model_raw_output": "Beta",
+      "model_normalized": "beta",
+      "latency_ms": 380.0,
+      "token_usage": {
+        "input_tokens": 520,
+        "output_tokens": 3
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_005",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "How many green squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "1",
+      "model_raw_output": "1",
+      "model_normalized": "1",
+      "latency_ms": 642.3,
+      "token_usage": {
+        "input_tokens": 517,
+        "output_tokens": 5
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_006",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-709? Reply with ONLY the number.",
+      "ground_truth": "3675",
+      "model_raw_output": "3674",
+      "model_normalized": "3674",
+      "latency_ms": 592.5,
+      "token_usage": {
+        "input_tokens": 558,
+        "output_tokens": 2
+      },
+      "error": null,
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Row-Column Alignment Shift"
+    },
+    {
+      "task_id": "task_007",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Theta",
+      "model_raw_output": "Delta",
+      "model_normalized": "delta",
+      "latency_ms": 869.3,
+      "token_usage": {
+        "input_tokens": 515,
+        "output_tokens": 7
+      },
+      "error": null,
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Close-Value / Rank Confusion"
+    },
+    {
+      "task_id": "task_008",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "How many purple circles are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "4",
+      "model_raw_output": "3",
+      "model_normalized": "3",
+      "latency_ms": 453.9,
+      "token_usage": {
+        "input_tokens": 605,
+        "output_tokens": 8
+      },
+      "error": null,
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Attribute-Shape Counting Error"
+    },
+    {
+      "task_id": "task_009",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-439? Reply with ONLY the number.",
+      "ground_truth": "4212",
+      "model_raw_output": "4210",
+      "model_normalized": "4210",
+      "latency_ms": 714.2,
+      "token_usage": {
+        "input_tokens": 553,
+        "output_tokens": 5
+      },
+      "error": null,
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Row-Column Alignment Shift"
+    },
+    {
+      "task_id": "task_010",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Eta",
+      "model_raw_output": "Eta",
+      "model_normalized": "eta",
+      "latency_ms": 637.8,
+      "token_usage": {
+        "input_tokens": 660,
+        "output_tokens": 6
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_011",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "How many orange squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "2",
+      "model_raw_output": "2",
+      "model_normalized": "2",
+      "latency_ms": 938.0,
+      "token_usage": {
+        "input_tokens": 424,
+        "output_tokens": 3
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_012",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-330? Reply with ONLY the number.",
+      "ground_truth": "3135",
+      "model_raw_output": "3134",
+      "model_normalized": "3134",
+      "latency_ms": 758.4,
+      "token_usage": {
+        "input_tokens": 638,
+        "output_tokens": 7
+      },
+      "error": null,
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Row-Column Alignment Shift"
+    },
+    {
+      "task_id": "task_013",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Gamma",
+      "model_raw_output": "Alpha",
+      "model_normalized": "alpha",
+      "latency_ms": 565.4,
+      "token_usage": {
+        "input_tokens": 486,
+        "output_tokens": 5
+      },
+      "error": null,
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Close-Value / Rank Confusion"
+    },
+    {
+      "task_id": "task_014",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "How many orange circles are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "3",
+      "model_raw_output": "3",
+      "model_normalized": "3",
+      "latency_ms": 797.5,
+      "token_usage": {
+        "input_tokens": 601,
+        "output_tokens": 4
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_015",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-931? Reply with ONLY the number.",
+      "ground_truth": "4212",
+      "model_raw_output": "4212",
+      "model_normalized": "4212",
+      "latency_ms": 510.1,
+      "token_usage": {
+        "input_tokens": 635,
+        "output_tokens": 6
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    }
+  ]
+}

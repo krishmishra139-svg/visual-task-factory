@@ -1,0 +1,56 @@
+{
+  "manifest_used": "generated_tasks/manifest.json",
+  "models_compared": [
+    {
+      "provider": "simulated",
+      "model_id": "gemini-3.5-flash-lite",
+      "overall_accuracy_pct": 53.33,
+      "passed": "8/15",
+      "avg_latency_ms": 625.6,
+      "total_tokens": {
+        "input_tokens": 8232,
+        "output_tokens": 75
+      },
+      "api_errors": 0,
+      "accuracy_by_task_type": {
+        "bar_chart": 40.0,
+        "shape_counting": 80.0,
+        "table_lookup": 40.0
+      }
+    },
+    {
+      "provider": "simulated",
+      "model_id": "gpt-6.1-terra",
+      "overall_accuracy_pct": 80.0,
+      "passed": "12/15",
+      "avg_latency_ms": 595.7,
+      "total_tokens": {
+        "input_tokens": 8229,
+        "output_tokens": 71
+      },
+      "api_errors": 0,
+      "accuracy_by_task_type": {
+        "bar_chart": 80.0,
+        "shape_counting": 100.0,
+        "table_lookup": 60.0
+      }
+    },
+    {
+      "provider": "simulated",
+      "model_id": "claude-sonnet-5-5",
+      "overall_accuracy_pct": 86.67,
+      "passed": "13/15",
+      "avg_latency_ms": 721.4,
+      "total_tokens": {
+        "input_tokens": 8344,
+        "output_tokens": 73
+      },
+      "api_errors": 0,
+      "accuracy_by_task_type": {
+        "bar_chart": 80.0,
+        "shape_counting": 80.0,
+        "table_lookup": 100.0
+      }
+    }
+  ]
+}
