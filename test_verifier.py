@@ -59,9 +59,10 @@ def test_grader_accepts_valid_formats():
 
 
 def test_mutation_catches_wrong_and_invalid_responses():
-    """Mutation test: proves deliberately broken/hallucinated/empty responses always score False."""
+    """Mutation test: proves wrong, hallucinated, empty, and conflicting numeric responses always score False."""
     assert grade_response("Beta", "Alpha", "exact_string")[0] is False
     assert grade_response("999", "1250", "integer")[0] is False
+    assert grade_response("5 objects, but my final answer is 7", "5", "integer")[0] is False
     assert grade_response("I cannot tell from the image", "12", "integer")[0] is False
     assert grade_response("", "Alpha", "exact_string")[0] is False
 

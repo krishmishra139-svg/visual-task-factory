@@ -29,8 +29,8 @@
     }
   },
   "failure_mode_analysis": {
-    "Row-Column Alignment Shift": 2,
-    "Close-Value / Rank Confusion": 1
+    "Incorrect Cell Value Lookup": 2,
+    "Incorrect Category / Rank Selection": 1
   },
   "detailed_results": [
     {
@@ -151,7 +151,7 @@
       "error": null,
       "passed": false,
       "score": 0.0,
-      "failure_category": "Row-Column Alignment Shift"
+      "failure_category": "Incorrect Cell Value Lookup"
     },
     {
       "task_id": "task_007",
@@ -171,7 +171,7 @@
       "error": null,
       "passed": false,
       "score": 0.0,
-      "failure_category": "Close-Value / Rank Confusion"
+      "failure_category": "Incorrect Category / Rank Selection"
     },
     {
       "task_id": "task_008",
@@ -331,7 +331,7 @@
       "error": null,
       "passed": false,
       "score": 0.0,
-      "failure_category": "Row-Column Alignment Shift"
+      "failure_category": "Incorrect Cell Value Lookup"
     }
   ]
 }

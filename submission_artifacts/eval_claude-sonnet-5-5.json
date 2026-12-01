@@ -29,8 +29,8 @@
     }
   },
   "failure_mode_analysis": {
-    "Attribute-Shape Counting Error": 1,
-    "Close-Value / Rank Confusion": 1
+    "Incorrect Object Count": 1,
+    "Incorrect Category / Rank Selection": 1
   },
   "detailed_results": [
     {
@@ -71,7 +71,7 @@
       "error": null,
       "passed": false,
       "score": 0.0,
-      "failure_category": "Attribute-Shape Counting Error"
+      "failure_category": "Incorrect Object Count"
     },
     {
       "task_id": "task_003",
@@ -171,7 +171,7 @@
       "error": null,
       "passed": false,
       "score": 0.0,
-      "failure_category": "Close-Value / Rank Confusion"
+      "failure_category": "Incorrect Category / Rank Selection"
     },
     {
       "task_id": "task_008",

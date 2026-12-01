@@ -11,16 +11,20 @@ from google import genai
 
 
 def normalize_answer(text: str, answer_type: str) -> str:
-    """Extracts and normalizes the core answer from an AI response."""
+    """Extracts and normalizes an unambiguous core answer; rejects conflicting integers."""
     if not text:
         return ""
     cleaned = text.strip()
 
     if answer_type == "integer":
-        match = re.search(r"-?\d[\d,]*", cleaned)
-        if match:
-            return match.group(0).replace(",", "")
-        return cleaned.lower()
+        # Strip commas inside numbers (e.g., 1,250 -> 1250) before scanning
+        no_commas = re.sub(r"(?<=\d),(?=\d)", "", cleaned)
+        matches = re.findall(r"-?\d+", no_commas)
+        unique_nums = set(matches)
+        # Reject ambiguous responses containing conflicting numbers (e.g., "5 objects, final answer 7")
+        if len(unique_nums) != 1:
+            return ""
+        return matches[0]
 
     cleaned = re.sub(r"[^\w\s-]", "", cleaned).strip().lower()
     return cleaned
@@ -30,22 +34,28 @@ def grade_response(predicted_raw: str, ground_truth: str, answer_type: str) -> t
     """Compares normalized AI prediction against verified ground truth."""
     pred_norm = normalize_answer(predicted_raw, answer_type)
     gt_norm = normalize_answer(ground_truth, answer_type)
+    if not pred_norm:
+        return False, ""
     return pred_norm == gt_norm, pred_norm
 
 
-def classify_failure(task_type: str, difficulty: str, predicted_norm: str, error_msg: str | None = None) -> str:
-    """Categorizes why a multimodal model failed for analytical reporting."""
+def classify_failure(
+    task_type: str, predicted_raw: str, predicted_norm: str, error_msg: str | None = None
+) -> str:
+    """Assigns an objective, evidence-based failure category without unverified guessing."""
     if error_msg:
         return f"API / Runtime Error: {error_msg[:60]}"
+    if not predicted_raw or not predicted_raw.strip():
+        return "Empty Response"
     if not predicted_norm:
-        return "Empty / Unparseable Output"
+        return "Unparseable / Conflicting Response"
     if task_type == "bar_chart":
-        return "Close-Value / Rank Confusion" if difficulty == "hard" else "Bar Label Misalignment"
+        return "Incorrect Category / Rank Selection"
     if task_type == "shape_counting":
-        return "Attribute-Shape Counting Error" if difficulty == "hard" else "Color-Shape Binding Error"
+        return "Incorrect Object Count"
     if task_type == "table_lookup":
-        return "Row-Column Alignment Shift"
-    return "General Visual Reasoning Error"
+        return "Incorrect Cell Value Lookup"
+    return "Unknown Visual Reasoning Error"
 
 
 def detect_provider(model_name: str, provider: str | None = None) -> str:
@@ -65,44 +75,40 @@ def _encode_image_b64(image_path: str) -> str:
 
 
 def query_gemini(image_path: str, question: str, model_name: str = "gemini-3.5-flash-lite") -> dict:
-    """Adapter 1: Google Gemini multimodal vision API."""
+    """Adapter 1: Google Gemini multimodal vision API (strictly evaluates requested model_name, no silent substitution)."""
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY environment variable is not set.")
 
     client = genai.Client(api_key=api_key)
     img = Image.open(image_path)
-    fallback_chain = list(dict.fromkeys([model_name, "gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash"]))
     last_err = None
 
-    for candidate in fallback_chain:
-        for attempt in range(3):
-            t0 = time.perf_counter()
-            try:
-                resp = client.models.generate_content(model=candidate, contents=[img, question])
-                latency_ms = round((time.perf_counter() - t0) * 1000, 1)
-                usage = getattr(resp, "usage_metadata", None)
-                tokens = {
-                    "input_tokens": getattr(usage, "prompt_token_count", None),
-                    "output_tokens": getattr(usage, "candidates_token_count", None),
-                }
-                return {
-                    "provider": "google-gemini",
-                    "model_id": candidate,
-                    "text": resp.text.strip() if resp.text else "",
-                    "latency_ms": latency_ms,
-                    "token_usage": tokens,
-                    "error": None,
-                }
-            except Exception as e:
-                last_err = e
-                err_s = str(e)
-                if "503" in err_s or "UNAVAILABLE" in err_s or "429" in err_s:
-                    time.sleep(2 * (attempt + 1))
-                elif "404" in err_s or "NOT_FOUND" in err_s:
-                    break
-                else:
-                    raise
+    for attempt in range(3):
+        t0 = time.perf_counter()
+        try:
+            resp = client.models.generate_content(model=model_name, contents=[img, question])
+            latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+            usage = getattr(resp, "usage_metadata", None)
+            tokens = {
+                "input_tokens": getattr(usage, "prompt_token_count", None),
+                "output_tokens": getattr(usage, "candidates_token_count", None),
+            }
+            return {
+                "provider": "google-gemini",
+                "model_id": model_name,
+                "text": resp.text.strip() if resp.text else "",
+                "latency_ms": latency_ms,
+                "token_usage": tokens,
+                "error": None,
+            }
+        except Exception as e:
+            last_err = e
+            err_s = str(e)
+            if "503" in err_s or "UNAVAILABLE" in err_s or "429" in err_s:
+                time.sleep(2 * (attempt + 1))
+            else:
+                raise
     raise last_err
 
 
@@ -206,7 +212,7 @@ def query_anthropic(image_path: str, question: str, model_name: str = "claude-so
 
 
 def query_multimodal_model(image_path: str, question: str, model_name: str, provider: str = "auto") -> dict:
-    """Unified dispatcher sending identical image + question to Gemini, OpenAI, or Anthropic."""
+    """Unified provider interface sending identical image + question to Gemini, OpenAI, or Anthropic."""
     resolved = detect_provider(model_name, provider)
     if resolved == "openai":
         return query_openai(image_path, question, model_name=model_name)
@@ -298,7 +304,7 @@ def evaluate_dataset(
         if passed:
             by_type[t_type]["passed"] += 1
         else:
-            failure_reason = classify_failure(t_type, task["difficulty"], norm_pred, call_res["error"])
+            failure_reason = classify_failure(t_type, call_res["text"], norm_pred, call_res["error"])
             failure_breakdown[failure_reason] = failure_breakdown.get(failure_reason, 0) + 1
 
         results.append({
