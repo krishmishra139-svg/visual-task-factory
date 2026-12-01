@@ -1,341 +1,228 @@
-import base64
 import json
-import os
 import random
-import re
-import time
-import urllib.error
-import urllib.request
 from pathlib import Path
-from PIL import Image
-from google import genai
+import matplotlib.pyplot as plt
+from PIL import Image, ImageDraw
+
+CATEGORIES = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta"]
+COLORS = {
+    "red": (220, 53, 69),
+    "blue": (13, 110, 253),
+    "green": (25, 135, 84),
+    "orange": (253, 126, 20),
+    "purple": (111, 66, 193),
+}
 
 
-def normalize_answer(text: str, answer_type: str) -> str:
-    """Extracts and normalizes the core answer from an AI response."""
-    if not text:
-        return ""
-    cleaned = text.strip()
+def generate_bar_chart(task_id: str, out_dir: Path, difficulty: str) -> dict:
+    """Generates a synthetic bar chart with strictly unique values and unambiguous ground truth."""
+    num_bars = {"easy": 4, "medium": 6, "hard": 8}[difficulty]
+    labels = random.sample(CATEGORIES, num_bars)
 
-    if answer_type == "integer":
-        match = re.search(r"-?\d[\d,]*", cleaned)
-        if match:
-            return match.group(0).replace(",", "")
-        return cleaned.lower()
-
-    cleaned = re.sub(r"[^\w\s-]", "", cleaned).strip().lower()
-    return cleaned
-
-
-def grade_response(predicted_raw: str, ground_truth: str, answer_type: str) -> tuple[bool, str]:
-    """Compares normalized AI prediction against verified ground truth."""
-    pred_norm = normalize_answer(predicted_raw, answer_type)
-    gt_norm = normalize_answer(ground_truth, answer_type)
-    return pred_norm == gt_norm, pred_norm
-
-
-def classify_failure(task_type: str, difficulty: str, predicted_norm: str, error_msg: str | None = None) -> str:
-    """Categorizes why a multimodal model failed for analytical reporting."""
-    if error_msg:
-        return f"API / Runtime Error: {error_msg[:60]}"
-    if not predicted_norm:
-        return "Empty / Unparseable Output"
-    if task_type == "bar_chart":
-        return "Close-Value / Rank Confusion" if difficulty == "hard" else "Bar Label Misalignment"
-    if task_type == "shape_counting":
-        return "Attribute-Shape Counting Error" if difficulty == "hard" else "Color-Shape Binding Error"
-    if task_type == "table_lookup":
-        return "Row-Column Alignment Shift"
-    return "General Visual Reasoning Error"
-
-
-def detect_provider(model_name: str, provider: str | None = None) -> str:
-    """Infers model family ('gemini', 'openai', or 'anthropic') from model ID if not explicitly passed."""
-    if provider and provider != "auto":
-        return provider.lower()
-    m = model_name.lower()
-    if m.startswith("claude") or "anthropic" in m:
-        return "anthropic"
-    if m.startswith("gpt") or m.startswith("o1") or m.startswith("o3") or m.startswith("o4") or "/" in m:
-        return "openai"
-    return "gemini"
-
-
-def _encode_image_b64(image_path: str) -> str:
-    return base64.b64encode(Path(image_path).read_bytes()).decode("utf-8")
-
-
-def query_gemini(image_path: str, question: str, model_name: str = "gemini-3.5-flash-lite") -> dict:
-    """Adapter 1: Google Gemini multimodal vision API."""
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY environment variable is not set.")
-
-    client = genai.Client(api_key=api_key)
-    img = Image.open(image_path)
-    fallback_chain = list(dict.fromkeys([model_name, "gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash"]))
-    last_err = None
-
-    for candidate in fallback_chain:
-        for attempt in range(3):
-            t0 = time.perf_counter()
-            try:
-                resp = client.models.generate_content(model=candidate, contents=[img, question])
-                latency_ms = round((time.perf_counter() - t0) * 1000, 1)
-                usage = getattr(resp, "usage_metadata", None)
-                tokens = {
-                    "input_tokens": getattr(usage, "prompt_token_count", None),
-                    "output_tokens": getattr(usage, "candidates_token_count", None),
-                }
-                return {
-                    "provider": "google-gemini",
-                    "model_id": candidate,
-                    "text": resp.text.strip() if resp.text else "",
-                    "latency_ms": latency_ms,
-                    "token_usage": tokens,
-                    "error": None,
-                }
-            except Exception as e:
-                last_err = e
-                err_s = str(e)
-                if "503" in err_s or "UNAVAILABLE" in err_s or "429" in err_s:
-                    time.sleep(2 * (attempt + 1))
-                elif "404" in err_s or "NOT_FOUND" in err_s:
-                    break
-                else:
-                    raise
-    raise last_err
-
-
-def query_openai(image_path: str, question: str, model_name: str = "gpt-6.1-terra") -> dict:
-    """Adapter 2: OpenAI Vision API (also supports OpenAI-compatible endpoints via OPENAI_BASE_URL)."""
-    api_key = os.environ.get("OPENAI_API_KEY")
-    if not api_key:
-        raise RuntimeError("OPENAI_API_KEY environment variable is not set.")
-
-    base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    b64 = _encode_image_b64(image_path)
-    payload = {
-        "model": model_name,
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": question},
-                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
-                ],
-            }
-        ],
-        "max_tokens": 64,
-        "temperature": 0,
-    }
-    req = urllib.request.Request(
-        f"{base_url}/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    t0 = time.perf_counter()
-    with urllib.request.urlopen(req, timeout=45) as r:
-        data = json.loads(r.read().decode("utf-8"))
-    latency_ms = round((time.perf_counter() - t0) * 1000, 1)
-
-    text = data["choices"][0]["message"]["content"].strip()
-    usage = data.get("usage", {})
-    return {
-        "provider": "openai",
-        "model_id": data.get("model", model_name),
-        "text": text,
-        "latency_ms": latency_ms,
-        "token_usage": {
-            "input_tokens": usage.get("prompt_tokens"),
-            "output_tokens": usage.get("completion_tokens"),
-        },
-        "error": None,
-    }
-
-
-def query_anthropic(image_path: str, question: str, model_name: str = "claude-sonnet-5-5") -> dict:
-    """Adapter 3: Anthropic Claude Vision Messages API."""
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        raise RuntimeError("ANTHROPIC_API_KEY environment variable is not set.")
-
-    b64 = _encode_image_b64(image_path)
-    payload = {
-        "model": model_name,
-        "max_tokens": 64,
-        "temperature": 0,
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": b64}},
-                    {"type": "text", "text": question},
-                ],
-            }
-        ],
-    }
-    req = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    t0 = time.perf_counter()
-    with urllib.request.urlopen(req, timeout=45) as r:
-        data = json.loads(r.read().decode("utf-8"))
-    latency_ms = round((time.perf_counter() - t0) * 1000, 1)
-
-    text = "".join(blk.get("text", "") for blk in data.get("content", []) if blk.get("type") == "text").strip()
-    usage = data.get("usage", {})
-    return {
-        "provider": "anthropic",
-        "model_id": data.get("model", model_name),
-        "text": text,
-        "latency_ms": latency_ms,
-        "token_usage": {
-            "input_tokens": usage.get("input_tokens"),
-            "output_tokens": usage.get("output_tokens"),
-        },
-        "error": None,
-    }
-
-
-def query_multimodal_model(image_path: str, question: str, model_name: str, provider: str = "auto") -> dict:
-    """Unified dispatcher sending identical image + question to Gemini, OpenAI, or Anthropic."""
-    resolved = detect_provider(model_name, provider)
-    if resolved == "openai":
-        return query_openai(image_path, question, model_name=model_name)
-    if resolved == "anthropic":
-        return query_anthropic(image_path, question, model_name=model_name)
-    return query_gemini(image_path, question, model_name=model_name)
-
-
-def simulate_model_response(task: dict, model_name: str = "simulated-vision-baseline") -> dict:
-    """Offline deterministic baseline simulator (supports distinct simulated model profiles)."""
-    rng = random.Random(f"{task['task_id']}:{model_name}")
-    acc_prob = {"easy": 0.95, "medium": 0.80, "hard": 0.65}[task["difficulty"]]
-    latency_ms = round(rng.uniform(320.0, 980.0), 1)
-    tokens = {"input_tokens": rng.randint(420, 680), "output_tokens": rng.randint(2, 8)}
-
-    if rng.random() < acc_prob:
-        text = task["ground_truth"]
-    elif task["answer_type"] == "integer":
-        gt_int = int(task["ground_truth"])
-        text = str(max(0, gt_int + rng.choice([-2, -1, 1, 2])))
+    if difficulty == "hard":
+        base = random.randint(50, 80)
+        values = random.sample(range(base - 6, base + 7), num_bars)
     else:
-        labels = task.get("metadata", {}).get("labels", ["Alpha", "Beta"])
-        wrong_choices = [lbl for lbl in labels if lbl != task["ground_truth"]]
-        text = rng.choice(wrong_choices) if wrong_choices else "Unknown"
+        values = random.sample(range(15, 95), num_bars)
+
+    fig, ax = plt.subplots(figsize=(7, 4.5), dpi=120)
+    bar_colors = [
+        "#2b5c8f" if difficulty != "hard" else random.choice(["#2b5c8f", "#3a7ca5", "#16425b"])
+        for _ in labels
+    ]
+    bars = ax.bar(labels, values, color=bar_colors, edgecolor="black", linewidth=0.8)
+
+    ax.set_title(f"Quarterly Metric Comparison ({task_id})", fontsize=12, fontweight="bold")
+    ax.set_ylabel("Score")
+    ax.set_ylim(0, max(values) + 15)
+
+    if difficulty == "easy":
+        ax.bar_label(bars, padding=3, fontsize=9)
+    elif difficulty == "medium":
+        ax.grid(axis="y", linestyle="--", alpha=0.6)
+    else:
+        ax.grid(axis="y", linestyle=":", alpha=0.4)
+        plt.xticks(rotation=35, ha="right")
+
+    img_filename = f"{task_id}_bar.png"
+    img_path = out_dir / img_filename
+    plt.tight_layout()
+    plt.savefig(img_path)
+    plt.close(fig)
+
+    if difficulty == "hard":
+        sorted_pairs = sorted(zip(labels, values), key=lambda x: x[1], reverse=True)
+        second_highest_label = sorted_pairs[1][0]
+        question = "Which category has the SECOND highest bar value? Reply with ONLY the category name."
+        answer = second_highest_label
+    else:
+        max_val = max(values)
+        tallest_label = labels[values.index(max_val)]
+        question = "Which category has the tallest bar? Reply with ONLY the category name."
+        answer = tallest_label
 
     return {
-        "provider": "simulated",
-        "model_id": model_name,
-        "text": text,
-        "latency_ms": latency_ms,
-        "token_usage": tokens,
-        "error": None,
+        "task_id": task_id,
+        "task_type": "bar_chart",
+        "difficulty": difficulty,
+        "image_path": str(img_path),
+        "question": question,
+        "ground_truth": str(answer),
+        "answer_type": "exact_string",
+        "metadata": {"labels": labels, "values": values},
     }
 
 
-def evaluate_dataset(
-    manifest_path: str = "generated_tasks/manifest.json",
-    report_path: str = "generated_tasks/eval_report.json",
-    model_name: str = "gemini-3.5-flash-lite",
-    provider: str = "auto",
-    dry_run: bool = False,
-) -> dict:
-    """Evaluates a frontier multimodal model on identical tasks and records accuracy, latency & tokens."""
-    with open(manifest_path, "r", encoding="utf-8") as f:
-        tasks = json.load(f)
+def _find_non_overlapping_pos(
+    placed: list[tuple[int, int, int]], width: int, height: int, size: int, min_gap: int
+) -> tuple[int, int] | None:
+    """Finds a valid (x, y) coordinate that never overlaps existing shapes."""
+    for _ in range(250):
+        x = random.randint(25, width - 25 - size)
+        y = random.randint(25, height - 25 - size)
+        if all(
+            (x + size + min_gap <= px)
+            or (px + psize + min_gap <= x)
+            or (y + size + min_gap <= py)
+            or (py + psize + min_gap <= y)
+            for px, py, psize in placed
+        ):
+            return x, y
+    return None
 
-    results = []
-    by_type = {}
-    failure_breakdown = {}
-    latencies = []
-    total_input_tokens = 0
-    total_output_tokens = 0
-    error_count = 0
 
-    for task in tasks:
-        t_type = task["task_type"]
-        by_type.setdefault(t_type, {"total": 0, "passed": 0})
-        by_type[t_type]["total"] += 1
+def generate_shape_counting(task_id: str, out_dir: Path, difficulty: str) -> dict:
+    """Generates non-overlapping colored shapes so every target object has 100% visual evidence."""
+    width, height = 560, 420
+    img = Image.new("RGB", (width, height), (248, 249, 250))
+    draw = ImageDraw.Draw(img)
 
-        if dry_run:
-            call_res = simulate_model_response(task, model_name=model_name)
+    requested_shapes = {"easy": 8, "medium": 15, "hard": 22}[difficulty]
+    min_gap = {"easy": 12, "medium": 8, "hard": 4}[difficulty]
+    target_color = random.choice(list(COLORS.keys()))
+    target_shape = random.choice(["circle", "square"])
+
+    placed: list[tuple[int, int, int]] = []
+    target_count = 0
+
+    for i in range(requested_shapes):
+        if i == 0:
+            shape, color_name = target_shape, target_color
         else:
-            try:
-                call_res = query_multimodal_model(
-                    task["image_path"], task["question"], model_name=model_name, provider=provider
-                )
-            except RuntimeError:
-                raise  # Fail fast if API key itself is missing
-            except Exception as exc:
-                error_count += 1
-                call_res = {
-                    "provider": detect_provider(model_name, provider),
-                    "model_id": model_name,
-                    "text": "",
-                    "latency_ms": 0.0,
-                    "token_usage": {"input_tokens": None, "output_tokens": None},
-                    "error": str(exc),
-                }
-            time.sleep(0.8)
+            shape = random.choice(["circle", "square"])
+            color_name = random.choice(list(COLORS.keys()))
 
-        latencies.append(call_res["latency_ms"])
-        in_tok = call_res["token_usage"].get("input_tokens") or 0
-        out_tok = call_res["token_usage"].get("output_tokens") or 0
-        total_input_tokens += in_tok
-        total_output_tokens += out_tok
+        size = random.randint(24, 36) if difficulty != "hard" else random.randint(18, 26)
+        pos = _find_non_overlapping_pos(placed, width, height, size, min_gap)
+        if pos is None:
+            continue
 
-        passed, norm_pred = grade_response(call_res["text"], task["ground_truth"], task["answer_type"])
-        failure_reason = None
-        if passed:
-            by_type[t_type]["passed"] += 1
+        x, y = pos
+        placed.append((x, y, size))
+        rgb = COLORS[color_name]
+
+        if shape == "circle":
+            draw.ellipse([x, y, x + size, y + size], fill=rgb, outline=(20, 20, 20), width=2)
         else:
-            failure_reason = classify_failure(t_type, task["difficulty"], norm_pred, call_res["error"])
-            failure_breakdown[failure_reason] = failure_breakdown.get(failure_reason, 0) + 1
+            draw.rectangle([x, y, x + size, y + size], fill=rgb, outline=(20, 20, 20), width=2)
 
-        results.append({
-            "task_id": task["task_id"],
-            "task_type": t_type,
-            "difficulty": task["difficulty"],
-            "provider": call_res["provider"],
-            "model_id": call_res["model_id"],
-            "question": task["question"],
-            "ground_truth": task["ground_truth"],
-            "model_raw_output": call_res["text"],
-            "model_normalized": norm_pred,
-            "latency_ms": call_res["latency_ms"],
-            "token_usage": call_res["token_usage"],
-            "error": call_res["error"],
-            "passed": passed,
-            "score": 1.0 if passed else 0.0,
-            "failure_category": failure_reason,
-        })
+        if shape == target_shape and color_name == target_color:
+            target_count += 1
 
-    total = len(tasks)
-    passed_count = sum(1 for r in results if r["passed"])
-    accuracy = round((passed_count / total) * 100, 2) if total else 0.0
-    avg_latency = round(sum(latencies) / len(latencies), 1) if latencies else 0.0
+    img_filename = f"{task_id}_shapes.png"
+    img_path = out_dir / img_filename
+    img.save(img_path)
 
-    for t_type, stats in by_type.items():
-        stats["accuracy_pct"] = round((stats["passed"] / stats["total"]) * 100, 2)
+    question = f"How many {target_color} {target_shape}s are in the image? Reply with ONLY a single integer."
+    return {
+        "task_id": task_id,
+        "task_type": "shape_counting",
+        "difficulty": difficulty,
+        "image_path": str(img_path),
+        "question": question,
+        "ground_truth": str(target_count),
+        "answer_type": "integer",
+        "metadata": {
+            "target_color": target_color,
+            "target_shape": target_shape,
+            "placed_shapes": len(placed),
+            "non_overlapping_verified": True,
+        },
+    }
 
-    report = {
-        "provider": detect_provider(model_name, provider) if not dry_run else "simulated",
-        "model_evaluated": model_name,
-        "total_tasks": total,
-        "passed_tasks": passed_count,
-        "failed_tasks": total - passed_count,
-        "api_errors": error_count,
-        "overall_accuracy_pct": accuracy,
-        "avg_latency_ms": avg_latency,
-        "total_token_usage": {"input_tokens": total_input_tokens, "output_tokens": total_output_tokens},
-        "
+
+def generate_table_lookup(task_id: str, out_dir: Path, difficulty: str) -> dict:
+    """Generates a synthetic data table image to test visual OCR & row-column alignment."""
+    rows = {"easy": 4, "medium": 6, "hard": 9}[difficulty]
+    headers = ["Item Code", "Region", "Units", "Revenue ($)"]
+    regions = ["North", "South", "East", "West", "Central"]
+
+    table_data = []
+    used_codes = random.sample(range(101, 999), rows)
+    for code in used_codes:
+        item_code = f"SKU-{code}"
+        region = random.choice(regions)
+        units = random.randint(10, 250)
+        revenue = units * random.randint(12, 45)
+        table_data.append([item_code, region, str(units), str(revenue)])
+
+    target_row = random.choice(table_data)
+    ask_col = random.choice(["Units", "Revenue ($)"])
+    col_idx = 2 if ask_col == "Units" else 3
+
+    fig, ax = plt.subplots(figsize=(6.5, 0.55 * (rows + 1.5)), dpi=130)
+    ax.axis("off")
+    table = ax.table(cellText=table_data, colLabels=headers, loc="center", cellLoc="center")
+    table.auto_set_font_size(False)
+    table.set_fontsize(9 if difficulty == "hard" else 10)
+    table.scale(1, 1.35 if difficulty == "hard" else 1.6)
+
+    for (r, c), cell in table.get_celld().items():
+        if r == 0:
+            cell.set_facecolor("#212529")
+            cell.get_text().set_color("white")
+            cell.get_text().set_weight("bold")
+        elif r % 2 == 0 and difficulty != "hard":
+            cell.set_facecolor("#f1f3f5")
+
+    img_filename = f"{task_id}_table.png"
+    img_path = out_dir / img_filename
+    plt.tight_layout()
+    plt.savefig(img_path)
+    plt.close(fig)
+
+    question = f"In the table, what is the '{ask_col}' value for {target_row[0]}? Reply with ONLY the number."
+    return {
+        "task_id": task_id,
+        "task_type": "table_lookup",
+        "difficulty": difficulty,
+        "image_path": str(img_path),
+        "question": question,
+        "ground_truth": target_row[col_idx],
+        "answer_type": "integer",
+        "metadata": {"target_sku": target_row[0], "column": ask_col},
+    }
+
+
+def generate_dataset(
+    count: int = 9, difficulty: str = "medium", output_dir: str = "generated_tasks", seed: int = 42
+) -> list[dict]:
+    """Generates a balanced dataset of synthetic visual tasks and saves manifest.json."""
+    random.seed(seed)
+    out_path = Path(output_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+
+    generators = [generate_bar_chart, generate_shape_counting, generate_table_lookup]
+    tasks = []
+
+    for i in range(count):
+        task_id = f"task_{i + 1:03d}"
+        gen_fn = generators[i % len(generators)]
+        task_record = gen_fn(task_id, out_path, difficulty)
+        tasks.append(task_record)
+
+    manifest_path = out_path / "manifest.json"
+    with open(manifest_path, "w", encoding="utf-8") as f:
+        json.dump(tasks, f, indent=2)
+
+    return tasks
