@@ -1,338 +1,163 @@
 {
-  "provider": "simulated",
+  "provider": "gemini",
   "model_evaluated": "gemini-3.5-flash-lite",
-  "total_tasks": 15,
-  "passed_tasks": 8,
-  "failed_tasks": 7,
-  "api_errors": 0,
-  "overall_accuracy_pct": 53.33,
-  "avg_latency_ms": 625.6,
+  "total_tasks": 6,
+  "passed_tasks": 0,
+  "failed_tasks": 6,
+  "api_errors": 6,
+  "overall_accuracy_pct": 0.0,
+  "avg_latency_ms": 0.0,
   "total_token_usage": {
-    "input_tokens": 8232,
-    "output_tokens": 75
+    "input_tokens": 0,
+    "output_tokens": 0
   },
   "accuracy_by_task_type": {
     "bar_chart": {
-      "total": 5,
-      "passed": 2,
-      "accuracy_pct": 40.0
+      "total": 2,
+      "passed": 0,
+      "accuracy_pct": 0.0
     },
     "shape_counting": {
-      "total": 5,
-      "passed": 4,
-      "accuracy_pct": 80.0
+      "total": 2,
+      "passed": 0,
+      "accuracy_pct": 0.0
     },
     "table_lookup": {
-      "total": 5,
-      "passed": 2,
-      "accuracy_pct": 40.0
+      "total": 2,
+      "passed": 0,
+      "accuracy_pct": 0.0
+    }
+  },
+  "accuracy_by_difficulty": {
+    "hard": {
+      "total": 6,
+      "passed": 0,
+      "accuracy_pct": 0.0
     }
   },
   "failure_mode_analysis": {
-    "Incorrect Category / Rank Selection": 3,
-    "Incorrect Cell Value Lookup": 3,
-    "Incorrect Object Count": 1
+    "API error": 6
   },
   "detailed_results": [
     {
       "task_id": "task_001",
       "task_type": "bar_chart",
       "difficulty": "hard",
-      "provider": "simulated",
+      "provider": "gemini",
       "model_id": "gemini-3.5-flash-lite",
       "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
       "ground_truth": "Beta",
-      "model_raw_output": "Epsilon",
-      "model_normalized": "epsilon",
-      "latency_ms": 358.9,
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
       "token_usage": {
-        "input_tokens": 422,
-        "output_tokens": 2
+        "input_tokens": null,
+        "output_tokens": null
       },
-      "error": null,
+      "error": "429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.5-flash-lite, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 17h19m20.241405021s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.5-flash-lite', 'location': 'global'}, 'quotaValue': '500'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '62360s'}]}}",
       "passed": false,
       "score": 0.0,
-      "failure_category": "Incorrect Category / Rank Selection"
+      "failure_category": "API error"
     },
     {
       "task_id": "task_002",
       "task_type": "shape_counting",
       "difficulty": "hard",
-      "provider": "simulated",
+      "provider": "gemini",
       "model_id": "gemini-3.5-flash-lite",
       "question": "How many purple squares are in the image? Reply with ONLY a single integer.",
       "ground_truth": "7",
-      "model_raw_output": "7",
-      "model_normalized": "7",
-      "latency_ms": 693.8,
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
       "token_usage": {
-        "input_tokens": 470,
-        "output_tokens": 5
+        "input_tokens": null,
+        "output_tokens": null
       },
-      "error": null,
-      "passed": true,
-      "score": 1.0,
-      "failure_category": null
+      "error": "429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.5-flash-lite, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 17h19m6.794432328s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.5-flash-lite', 'location': 'global'}, 'quotaValue': '500'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '62346s'}]}}",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
     },
     {
       "task_id": "task_003",
       "task_type": "table_lookup",
       "difficulty": "hard",
-      "provider": "simulated",
+      "provider": "gemini",
       "model_id": "gemini-3.5-flash-lite",
       "question": "In the table, what is the 'Revenue ($)' value for SKU-215? Reply with ONLY the number.",
       "ground_truth": "4510",
-      "model_raw_output": "4510",
-      "model_normalized": "4510",
-      "latency_ms": 472.5,
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
       "token_usage": {
-        "input_tokens": 628,
-        "output_tokens": 7
+        "input_tokens": null,
+        "output_tokens": null
       },
-      "error": null,
-      "passed": true,
-      "score": 1.0,
-      "failure_category": null
+      "error": "429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.5-flash-lite, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 17h18m52.445693792s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.5-flash-lite'}, 'quotaValue': '500'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '62332s'}]}}",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
     },
     {
       "task_id": "task_004",
       "task_type": "bar_chart",
       "difficulty": "hard",
-      "provider": "simulated",
+      "provider": "gemini",
       "model_id": "gemini-3.5-flash-lite",
       "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
       "ground_truth": "Beta",
-      "model_raw_output": "Beta",
-      "model_normalized": "beta",
-      "latency_ms": 380.0,
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
       "token_usage": {
-        "input_tokens": 520,
-        "output_tokens": 3
+        "input_tokens": null,
+        "output_tokens": null
       },
-      "error": null,
-      "passed": true,
-      "score": 1.0,
-      "failure_category": null
+      "error": "429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.5-flash-lite, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 17h18m38.96703417s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.5-flash-lite', 'location': 'global'}, 'quotaValue': '500'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '62318s'}]}}",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
     },
     {
       "task_id": "task_005",
       "task_type": "shape_counting",
       "difficulty": "hard",
-      "provider": "simulated",
+      "provider": "gemini",
       "model_id": "gemini-3.5-flash-lite",
       "question": "How many green squares are in the image? Reply with ONLY a single integer.",
       "ground_truth": "1",
-      "model_raw_output": "1",
-      "model_normalized": "1",
-      "latency_ms": 642.3,
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
       "token_usage": {
-        "input_tokens": 517,
-        "output_tokens": 5
+        "input_tokens": null,
+        "output_tokens": null
       },
-      "error": null,
-      "passed": true,
-      "score": 1.0,
-      "failure_category": null
+      "error": "429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.5-flash-lite, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 17h18m25.864430207s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.5-flash-lite'}, 'quotaValue': '500'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '62305s'}]}}",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
     },
     {
       "task_id": "task_006",
       "task_type": "table_lookup",
       "difficulty": "hard",
-      "provider": "simulated",
+      "provider": "gemini",
       "model_id": "gemini-3.5-flash-lite",
       "question": "In the table, what is the 'Revenue ($)' value for SKU-709? Reply with ONLY the number.",
       "ground_truth": "3675",
-      "model_raw_output": "3674",
-      "model_normalized": "3674",
-      "latency_ms": 592.5,
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
       "token_usage": {
-        "input_tokens": 558,
-        "output_tokens": 2
+        "input_tokens": null,
+        "output_tokens": null
       },
-      "error": null,
+      "error": "429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.5-flash-lite, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 17h18m12.456612902s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.5-flash-lite', 'location': 'global'}, 'quotaValue': '500'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '62292s'}]}}",
       "passed": false,
       "score": 0.0,
-      "failure_category": "Incorrect Cell Value Lookup"
-    },
-    {
-      "task_id": "task_007",
-      "task_type": "bar_chart",
-      "difficulty": "hard",
-      "provider": "simulated",
-      "model_id": "gemini-3.5-flash-lite",
-      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
-      "ground_truth": "Theta",
-      "model_raw_output": "Delta",
-      "model_normalized": "delta",
-      "latency_ms": 869.3,
-      "token_usage": {
-        "input_tokens": 515,
-        "output_tokens": 7
-      },
-      "error": null,
-      "passed": false,
-      "score": 0.0,
-      "failure_category": "Incorrect Category / Rank Selection"
-    },
-    {
-      "task_id": "task_008",
-      "task_type": "shape_counting",
-      "difficulty": "hard",
-      "provider": "simulated",
-      "model_id": "gemini-3.5-flash-lite",
-      "question": "How many purple circles are in the image? Reply with ONLY a single integer.",
-      "ground_truth": "4",
-      "model_raw_output": "3",
-      "model_normalized": "3",
-      "latency_ms": 453.9,
-      "token_usage": {
-        "input_tokens": 605,
-        "output_tokens": 8
-      },
-      "error": null,
-      "passed": false,
-      "score": 0.0,
-      "failure_category": "Incorrect Object Count"
-    },
-    {
-      "task_id": "task_009",
-      "task_type": "table_lookup",
-      "difficulty": "hard",
-      "provider": "simulated",
-      "model_id": "gemini-3.5-flash-lite",
-      "question": "In the table, what is the 'Revenue ($)' value for SKU-439? Reply with ONLY the number.",
-      "ground_truth": "4212",
-      "model_raw_output": "4210",
-      "model_normalized": "4210",
-      "latency_ms": 714.2,
-      "token_usage": {
-        "input_tokens": 553,
-        "output_tokens": 5
-      },
-      "error": null,
-      "passed": false,
-      "score": 0.0,
-      "failure_category": "Incorrect Cell Value Lookup"
-    },
-    {
-      "task_id": "task_010",
-      "task_type": "bar_chart",
-      "difficulty": "hard",
-      "provider": "simulated",
-      "model_id": "gemini-3.5-flash-lite",
-      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
-      "ground_truth": "Eta",
-      "model_raw_output": "Eta",
-      "model_normalized": "eta",
-      "latency_ms": 637.8,
-      "token_usage": {
-        "input_tokens": 660,
-        "output_tokens": 6
-      },
-      "error": null,
-      "passed": true,
-      "score": 1.0,
-      "failure_category": null
-    },
-    {
-      "task_id": "task_011",
-      "task_type": "shape_counting",
-      "difficulty": "hard",
-      "provider": "simulated",
-      "model_id": "gemini-3.5-flash-lite",
-      "question": "How many orange squares are in the image? Reply with ONLY a single integer.",
-      "ground_truth": "2",
-      "model_raw_output": "2",
-      "model_normalized": "2",
-      "latency_ms": 938.0,
-      "token_usage": {
-        "input_tokens": 424,
-        "output_tokens": 3
-      },
-      "error": null,
-      "passed": true,
-      "score": 1.0,
-      "failure_category": null
-    },
-    {
-      "task_id": "task_012",
-      "task_type": "table_lookup",
-      "difficulty": "hard",
-      "provider": "simulated",
-      "model_id": "gemini-3.5-flash-lite",
-      "question": "In the table, what is the 'Revenue ($)' value for SKU-330? Reply with ONLY the number.",
-      "ground_truth": "3135",
-      "model_raw_output": "3134",
-      "model_normalized": "3134",
-      "latency_ms": 758.4,
-      "token_usage": {
-        "input_tokens": 638,
-        "output_tokens": 7
-      },
-      "error": null,
-      "passed": false,
-      "score": 0.0,
-      "failure_category": "Incorrect Cell Value Lookup"
-    },
-    {
-      "task_id": "task_013",
-      "task_type": "bar_chart",
-      "difficulty": "hard",
-      "provider": "simulated",
-      "model_id": "gemini-3.5-flash-lite",
-      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
-      "ground_truth": "Gamma",
-      "model_raw_output": "Alpha",
-      "model_normalized": "alpha",
-      "latency_ms": 565.4,
-      "token_usage": {
-        "input_tokens": 486,
-        "output_tokens": 5
-      },
-      "error": null,
-      "passed": false,
-      "score": 0.0,
-      "failure_category": "Incorrect Category / Rank Selection"
-    },
-    {
-      "task_id": "task_014",
-      "task_type": "shape_counting",
-      "difficulty": "hard",
-      "provider": "simulated",
-      "model_id": "gemini-3.5-flash-lite",
-      "question": "How many orange circles are in the image? Reply with ONLY a single integer.",
-      "ground_truth": "3",
-      "model_raw_output": "3",
-      "model_normalized": "3",
-      "latency_ms": 797.5,
-      "token_usage": {
-        "input_tokens": 601,
-        "output_tokens": 4
-      },
-      "error": null,
-      "passed": true,
-      "score": 1.0,
-      "failure_category": null
-    },
-    {
-      "task_id": "task_015",
-      "task_type": "table_lookup",
-      "difficulty": "hard",
-      "provider": "simulated",
-      "model_id": "gemini-3.5-flash-lite",
-      "question": "In the table, what is the 'Revenue ($)' value for SKU-931? Reply with ONLY the number.",
-      "ground_truth": "4212",
-      "model_raw_output": "4212",
-      "model_normalized": "4212",
-      "latency_ms": 510.1,
-      "token_usage": {
-        "input_tokens": 635,
-        "output_tokens": 6
-      },
-      "error": null,
-      "passed": true,
-      "score": 1.0,
-      "failure_category": null
+      "failure_category": "API error"
     }
   ]
 }

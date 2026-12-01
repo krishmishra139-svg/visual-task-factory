@@ -1,0 +1,163 @@
+{
+  "provider": "openrouter",
+  "model_evaluated": "nvidia/nemotron-3.5-super-vl:free",
+  "total_tasks": 6,
+  "passed_tasks": 0,
+  "failed_tasks": 6,
+  "api_errors": 6,
+  "overall_accuracy_pct": 0.0,
+  "avg_latency_ms": 0.0,
+  "total_token_usage": {
+    "input_tokens": 0,
+    "output_tokens": 0
+  },
+  "accuracy_by_task_type": {
+    "bar_chart": {
+      "total": 2,
+      "passed": 0,
+      "accuracy_pct": 0.0
+    },
+    "shape_counting": {
+      "total": 2,
+      "passed": 0,
+      "accuracy_pct": 0.0
+    },
+    "table_lookup": {
+      "total": 2,
+      "passed": 0,
+      "accuracy_pct": 0.0
+    }
+  },
+  "accuracy_by_difficulty": {
+    "hard": {
+      "total": 6,
+      "passed": 0,
+      "accuracy_pct": 0.0
+    }
+  },
+  "failure_mode_analysis": {
+    "API error": 6
+  },
+  "detailed_results": [
+    {
+      "task_id": "task_001",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "openrouter",
+      "model_id": "nvidia/nemotron-3.5-super-vl:free",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Beta",
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
+      "token_usage": {
+        "input_tokens": null,
+        "output_tokens": null
+      },
+      "error": "HTTP Error 429: Too Many Requests",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
+    },
+    {
+      "task_id": "task_002",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "openrouter",
+      "model_id": "nvidia/nemotron-3.5-super-vl:free",
+      "question": "How many purple squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "7",
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
+      "token_usage": {
+        "input_tokens": null,
+        "output_tokens": null
+      },
+      "error": "HTTP Error 429: Too Many Requests",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
+    },
+    {
+      "task_id": "task_003",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "openrouter",
+      "model_id": "nvidia/nemotron-3.5-super-vl:free",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-215? Reply with ONLY the number.",
+      "ground_truth": "4510",
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
+      "token_usage": {
+        "input_tokens": null,
+        "output_tokens": null
+      },
+      "error": "HTTP Error 429: Too Many Requests",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
+    },
+    {
+      "task_id": "task_004",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "openrouter",
+      "model_id": "nvidia/nemotron-3.5-super-vl:free",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Beta",
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
+      "token_usage": {
+        "input_tokens": null,
+        "output_tokens": null
+      },
+      "error": "HTTP Error 429: Too Many Requests",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
+    },
+    {
+      "task_id": "task_005",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "openrouter",
+      "model_id": "nvidia/nemotron-3.5-super-vl:free",
+      "question": "How many green squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "1",
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
+      "token_usage": {
+        "input_tokens": null,
+        "output_tokens": null
+      },
+      "error": "HTTP Error 429: Too Many Requests",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
+    },
+    {
+      "task_id": "task_006",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "openrouter",
+      "model_id": "nvidia/nemotron-3.5-super-vl:free",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-709? Reply with ONLY the number.",
+      "ground_truth": "3675",
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
+      "token_usage": {
+        "input_tokens": null,
+        "output_tokens": null
+      },
+      "error": "HTTP Error 429: Too Many Requests",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
+    }
+  ]
+}

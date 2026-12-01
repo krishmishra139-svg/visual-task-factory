@@ -11,18 +11,26 @@ from google import genai
 
 
 def normalize_answer(text: str, answer_type: str) -> str:
-    """Extracts and normalizes an unambiguous core answer; rejects conflicting integers."""
+    """Extracts and normalizes an unambiguous core answer; rejects conflicting numeric answers."""
     if not text:
         return ""
     cleaned = text.strip()
 
+    # Strip <think>...</think> reasoning blocks if returned by reasoning-capable vision models
+    cleaned = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.DOTALL).strip()
+
+    if cleaned.startswith("{") and cleaned.endswith("}"):
+        try:
+            parsed = json.loads(cleaned)
+            if isinstance(parsed, dict) and "answer" in parsed:
+                cleaned = str(parsed["answer"]).strip()
+        except json.JSONDecodeError:
+            pass
+
     if answer_type == "integer":
-        # Strip commas inside numbers (e.g., 1,250 -> 1250) before scanning
         no_commas = re.sub(r"(?<=\d),(?=\d)", "", cleaned)
         matches = re.findall(r"-?\d+", no_commas)
-        unique_nums = set(matches)
-        # Reject ambiguous responses containing conflicting numbers (e.g., "5 objects, final answer 7")
-        if len(unique_nums) != 1:
+        if len(set(matches)) != 1:
             return ""
         return matches[0]
 
@@ -39,34 +47,23 @@ def grade_response(predicted_raw: str, ground_truth: str, answer_type: str) -> t
     return pred_norm == gt_norm, pred_norm
 
 
-def classify_failure(
-    task_type: str, predicted_raw: str, predicted_norm: str, error_msg: str | None = None
-) -> str:
-    """Assigns an objective, evidence-based failure category without unverified guessing."""
+def classify_failure(predicted_raw: str, predicted_norm: str, error_msg: str | None = None) -> str:
+    """Assigns strictly objective, evidence-based failure labels."""
     if error_msg:
-        return f"API / Runtime Error: {error_msg[:60]}"
+        return "API error"
     if not predicted_raw or not predicted_raw.strip():
-        return "Empty Response"
+        return "Empty answer"
     if not predicted_norm:
-        return "Unparseable / Conflicting Response"
-    if task_type == "bar_chart":
-        return "Incorrect Category / Rank Selection"
-    if task_type == "shape_counting":
-        return "Incorrect Object Count"
-    if task_type == "table_lookup":
-        return "Incorrect Cell Value Lookup"
-    return "Unknown Visual Reasoning Error"
+        return "Invalid answer format"
+    return "Incorrect answer"
 
 
 def detect_provider(model_name: str, provider: str | None = None) -> str:
-    """Infers model family ('gemini', 'openai', or 'anthropic') from model ID if not explicitly passed."""
+    """Routes native Gemini models to 'gemini' and Groq-hosted models to 'groq'."""
     if provider and provider != "auto":
         return provider.lower()
-    m = model_name.lower()
-    if m.startswith("claude") or "anthropic" in m:
-        return "anthropic"
-    if m.startswith("gpt") or m.startswith("o1") or m.startswith("o3") or m.startswith("o4") or "/" in m:
-        return "openai"
+    if "/" in model_name or model_name.startswith("qwen") or model_name.startswith("meta-models"):
+        return "groq"
     return "gemini"
 
 
@@ -75,7 +72,7 @@ def _encode_image_b64(image_path: str) -> str:
 
 
 def query_gemini(image_path: str, question: str, model_name: str = "gemini-3.5-flash-lite") -> dict:
-    """Adapter 1: Google Gemini multimodal vision API (strictly evaluates requested model_name, no silent substitution)."""
+    """Adapter 1: Google Gemini Vision API. Strictly retries only the selected model_name (no silent substitution)."""
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY environment variable is not set.")
@@ -112,13 +109,12 @@ def query_gemini(image_path: str, question: str, model_name: str = "gemini-3.5-f
     raise last_err
 
 
-def query_openai(image_path: str, question: str, model_name: str = "gpt-6.1-terra") -> dict:
-    """Adapter 2: OpenAI Vision API (also supports OpenAI-compatible endpoints via OPENAI_BASE_URL)."""
-    api_key = os.environ.get("OPENAI_API_KEY")
+def query_groq(image_path: str, question: str, model_name: str = "qwen/qwen3.8-27b") -> dict:
+    """Adapter 2: Groq Cloud Multimodal Vision API (qwen/qwen3.8-27b)."""
+    api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
-        raise RuntimeError("OPENAI_API_KEY environment variable is not set.")
+        raise RuntimeError("GROQ_API_KEY environment variable is not set.")
 
-    base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
     b64 = _encode_image_b64(image_path)
     payload = {
         "model": model_name,
@@ -131,93 +127,54 @@ def query_openai(image_path: str, question: str, model_name: str = "gpt-6.1-terr
                 ],
             }
         ],
-        "max_tokens": 64,
+        "max_tokens": 128,
         "temperature": 0,
     }
     req = urllib.request.Request(
-        f"{base_url}/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    t0 = time.perf_counter()
-    with urllib.request.urlopen(req, timeout=45) as r:
-        data = json.loads(r.read().decode("utf-8"))
-    latency_ms = round((time.perf_counter() - t0) * 1000, 1)
-
-    text = data["choices"][0]["message"]["content"].strip()
-    usage = data.get("usage", {})
-    return {
-        "provider": "openai",
-        "model_id": data.get("model", model_name),
-        "text": text,
-        "latency_ms": latency_ms,
-        "token_usage": {
-            "input_tokens": usage.get("prompt_tokens"),
-            "output_tokens": usage.get("completion_tokens"),
-        },
-        "error": None,
-    }
-
-
-def query_anthropic(image_path: str, question: str, model_name: str = "claude-sonnet-5-5") -> dict:
-    """Adapter 3: Anthropic Claude Vision Messages API."""
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        raise RuntimeError("ANTHROPIC_API_KEY environment variable is not set.")
-
-    b64 = _encode_image_b64(image_path)
-    payload = {
-        "model": model_name,
-        "max_tokens": 64,
-        "temperature": 0,
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": b64}},
-                    {"type": "text", "text": question},
-                ],
-            }
-        ],
-    }
-    req = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages",
+        "https://api.groq.com/openai/v1/chat/completions",
         data=json.dumps(payload).encode("utf-8"),
         headers={
-            "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
+            "User-Agent": "VisualTaskFactory/1.0",
         },
         method="POST",
     )
-    t0 = time.perf_counter()
-    with urllib.request.urlopen(req, timeout=45) as r:
-        data = json.loads(r.read().decode("utf-8"))
-    latency_ms = round((time.perf_counter() - t0) * 1000, 1)
 
-    text = "".join(blk.get("text", "") for blk in data.get("content", []) if blk.get("type") == "text").strip()
-    usage = data.get("usage", {})
-    return {
-        "provider": "anthropic",
-        "model_id": data.get("model", model_name),
-        "text": text,
-        "latency_ms": latency_ms,
-        "token_usage": {
-            "input_tokens": usage.get("input_tokens"),
-            "output_tokens": usage.get("output_tokens"),
-        },
-        "error": None,
-    }
+    last_err = None
+    for attempt in range(3):
+        t0 = time.perf_counter()
+        try:
+            with urllib.request.urlopen(req, timeout=45) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+            text = data["choices"][0]["message"]["content"].strip()
+            usage = data.get("usage", {})
+            return {
+                "provider": "groq",
+                "model_id": data.get("model", model_name),
+                "text": text,
+                "latency_ms": latency_ms,
+                "token_usage": {
+                    "input_tokens": usage.get("prompt_tokens"),
+                    "output_tokens": usage.get("completion_tokens"),
+                },
+                "error": None,
+            }
+        except Exception as e:
+            last_err = e
+            if "429" in str(e) or "503" in str(e):
+                time.sleep(5 * (attempt + 1))
+            else:
+                raise
+    raise last_err
 
 
 def query_multimodal_model(image_path: str, question: str, model_name: str, provider: str = "auto") -> dict:
-    """Unified provider interface sending identical image + question to Gemini, OpenAI, or Anthropic."""
+    """Unified provider interface sending identical image + question to Google Gemini or Groq."""
     resolved = detect_provider(model_name, provider)
-    if resolved == "openai":
-        return query_openai(image_path, question, model_name=model_name)
-    if resolved == "anthropic":
-        return query_anthropic(image_path, question, model_name=model_name)
+    if resolved == "groq":
+        return query_groq(image_path, question, model_name=model_name)
     return query_gemini(image_path, question, model_name=model_name)
 
 
@@ -261,6 +218,7 @@ def evaluate_dataset(
 
     results = []
     by_type = {}
+    by_difficulty = {}
     failure_breakdown = {}
     latencies = []
     total_input_tokens = 0
@@ -269,8 +227,11 @@ def evaluate_dataset(
 
     for task in tasks:
         t_type = task["task_type"]
+        diff = task["difficulty"]
         by_type.setdefault(t_type, {"total": 0, "passed": 0})
         by_type[t_type]["total"] += 1
+        by_difficulty.setdefault(diff, {"total": 0, "passed": 0})
+        by_difficulty[diff]["total"] += 1
 
         if dry_run:
             call_res = simulate_model_response(task, model_name=model_name)
@@ -291,7 +252,8 @@ def evaluate_dataset(
                     "token_usage": {"input_tokens": None, "output_tokens": None},
                     "error": str(exc),
                 }
-            time.sleep(0.8)
+            # Pace requests to stay well within free-tier RPM/TPM limits
+            time.sleep(3.0 if detect_provider(model_name, provider) == "groq" else 0.5)
 
         latencies.append(call_res["latency_ms"])
         in_tok = call_res["token_usage"].get("input_tokens") or 0
@@ -303,14 +265,15 @@ def evaluate_dataset(
         failure_reason = None
         if passed:
             by_type[t_type]["passed"] += 1
+            by_difficulty[diff]["passed"] += 1
         else:
-            failure_reason = classify_failure(t_type, call_res["text"], norm_pred, call_res["error"])
+            failure_reason = classify_failure(call_res["text"], norm_pred, call_res["error"])
             failure_breakdown[failure_reason] = failure_breakdown.get(failure_reason, 0) + 1
 
         results.append({
             "task_id": task["task_id"],
             "task_type": t_type,
-            "difficulty": task["difficulty"],
+            "difficulty": diff,
             "provider": call_res["provider"],
             "model_id": call_res["model_id"],
             "question": task["question"],
@@ -330,7 +293,9 @@ def evaluate_dataset(
     accuracy = round((passed_count / total) * 100, 2) if total else 0.0
     avg_latency = round(sum(latencies) / len(latencies), 1) if latencies else 0.0
 
-    for t_type, stats in by_type.items():
+    for stats in by_type.values():
+        stats["accuracy_pct"] = round((stats["passed"] / stats["total"]) * 100, 2)
+    for stats in by_difficulty.values():
         stats["accuracy_pct"] = round((stats["passed"] / stats["total"]) * 100, 2)
 
     report = {
@@ -344,6 +309,7 @@ def evaluate_dataset(
         "avg_latency_ms": avg_latency,
         "total_token_usage": {"input_tokens": total_input_tokens, "output_tokens": total_output_tokens},
         "accuracy_by_task_type": by_type,
+        "accuracy_by_difficulty": by_difficulty,
         "failure_mode_analysis": failure_breakdown,
         "detailed_results": results,
     }
@@ -361,8 +327,11 @@ def compare_models(
     comparison_path: str = "generated_tasks/model_comparison.json",
     dry_run: bool = False,
 ) -> dict:
-    """Runs identical images and questions across multiple frontier model families and saves a benchmark matrix."""
-    target_models = models or ["gemini-3.5-flash-lite", "gpt-6.1-terra", "claude-sonnet-5-5"]
+    """Runs identical images and questions across Google Gemini and Groq frontier vision models."""
+    target_models = models or [
+        "gemini-3.5-flash-lite",
+        "qwen/qwen3.8-27b",
+    ]
     leaderboard = []
 
     for m in target_models:
@@ -383,6 +352,7 @@ def compare_models(
             "total_tokens": rep["total_token_usage"],
             "api_errors": rep["api_errors"],
             "accuracy_by_task_type": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_task_type"].items()},
+            "accuracy_by_difficulty": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_difficulty"].items()},
         })
 
     summary = {"manifest_used": manifest_path, "models_compared": leaderboard}

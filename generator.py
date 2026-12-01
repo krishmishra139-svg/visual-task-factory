@@ -65,7 +65,7 @@ def generate_bar_chart(task_id: str, out_dir: Path, difficulty: str) -> dict:
         "task_id": task_id,
         "task_type": "bar_chart",
         "difficulty": difficulty,
-        "image_path": str(img_path),
+        "image_path": str(img_path.as_posix()),
         "question": question,
         "ground_truth": str(answer),
         "answer_type": "exact_string",
@@ -138,7 +138,7 @@ def generate_shape_counting(task_id: str, out_dir: Path, difficulty: str) -> dic
         "task_id": task_id,
         "task_type": "shape_counting",
         "difficulty": difficulty,
-        "image_path": str(img_path),
+        "image_path": str(img_path.as_posix()),
         "question": question,
         "ground_truth": str(target_count),
         "answer_type": "integer",
@@ -196,7 +196,7 @@ def generate_table_lookup(task_id: str, out_dir: Path, difficulty: str) -> dict:
         "task_id": task_id,
         "task_type": "table_lookup",
         "difficulty": difficulty,
-        "image_path": str(img_path),
+        "image_path": str(img_path.as_posix()),
         "question": question,
         "ground_truth": target_row[col_idx],
         "answer_type": "integer",
@@ -207,7 +207,7 @@ def generate_table_lookup(task_id: str, out_dir: Path, difficulty: str) -> dict:
 def generate_dataset(
     count: int = 9, difficulty: str = "medium", output_dir: str = "generated_tasks", seed: int = 42
 ) -> list[dict]:
-    """Generates a balanced dataset of synthetic visual tasks and saves manifest.json."""
+    """Generates a balanced dataset of synthetic visual tasks for a single difficulty and saves manifest.json."""
     random.seed(seed)
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
@@ -220,6 +220,37 @@ def generate_dataset(
         gen_fn = generators[i % len(generators)]
         task_record = gen_fn(task_id, out_path, difficulty)
         tasks.append(task_record)
+
+    manifest_path = out_path / "manifest.json"
+    with open(manifest_path, "w", encoding="utf-8") as f:
+        json.dump(tasks, f, indent=2)
+
+    return tasks
+
+
+def generate_stratified_dataset(
+    easy_count: int = 100,
+    medium_count: int = 150,
+    hard_count: int = 250,
+    output_dir: str = "generated_tasks",
+    seed: int = 42,
+) -> list[dict]:
+    """Generates a stratified multi-difficulty benchmark (default 500 tasks: 100 easy, 150 medium, 250 hard)."""
+    random.seed(seed)
+    out_path = Path(output_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+
+    generators = [generate_bar_chart, generate_shape_counting, generate_table_lookup]
+    plan = [("easy", easy_count), ("medium", medium_count), ("hard", hard_count)]
+    tasks = []
+    idx = 0
+
+    for diff, cnt in plan:
+        for _ in range(cnt):
+            idx += 1
+            task_id = f"task_{idx:04d}"
+            gen_fn = generators[(idx - 1) % len(generators)]
+            tasks.append(gen_fn(task_id, out_path, diff))
 
     manifest_path = out_path / "manifest.json"
     with open(manifest_path, "w", encoding="utf-8") as f:

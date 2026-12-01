@@ -1,0 +1,120 @@
+[
+  {
+    "task_id": "task_001",
+    "task_type": "bar_chart",
+    "difficulty": "hard",
+    "image_path": "live_multi_model/task_001_bar.png",
+    "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+    "ground_truth": "Beta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "labels": [
+        "Beta",
+        "Alpha",
+        "Zeta",
+        "Gamma",
+        "Theta",
+        "Eta",
+        "Epsilon",
+        "Delta"
+      ],
+      "values": [
+        76,
+        73,
+        66,
+        74,
+        71,
+        65,
+        72,
+        77
+      ]
+    }
+  },
+  {
+    "task_id": "task_002",
+    "task_type": "shape_counting",
+    "difficulty": "hard",
+    "image_path": "live_multi_model/task_002_shapes.png",
+    "question": "How many purple squares are in the image? Reply with ONLY a single integer.",
+    "ground_truth": "7",
+    "answer_type": "integer",
+    "metadata": {
+      "target_color": "purple",
+      "target_shape": "square",
+      "placed_shapes": 22,
+      "non_overlapping_verified": true
+    }
+  },
+  {
+    "task_id": "task_003",
+    "task_type": "table_lookup",
+    "difficulty": "hard",
+    "image_path": "live_multi_model/task_003_table.png",
+    "question": "In the table, what is the 'Revenue ($)' value for SKU-215? Reply with ONLY the number.",
+    "ground_truth": "4510",
+    "answer_type": "integer",
+    "metadata": {
+      "target_sku": "SKU-215",
+      "column": "Revenue ($)"
+    }
+  },
+  {
+    "task_id": "task_004",
+    "task_type": "bar_chart",
+    "difficulty": "hard",
+    "image_path": "live_multi_model/task_004_bar.png",
+    "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+    "ground_truth": "Beta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "labels": [
+        "Delta",
+        "Alpha",
+        "Beta",
+        "Epsilon",
+        "Eta",
+        "Theta",
+        "Zeta",
+        "Gamma"
+      ],
+      "values": [
+        76,
+        70,
+        79,
+        75,
+        80,
+        78,
+        77,
+        72
+      ]
+    }
+  },
+  {
+    "task_id": "task_005",
+    "task_type": "shape_counting",
+    "difficulty": "hard",
+    "image_path": "live_multi_model/task_005_shapes.png",
+    "question": "How many green squares are in the image? Reply with ONLY a single integer.",
+    "ground_truth": "1",
+    "answer_type": "integer",
+    "metadata": {
+      "target_color": "green",
+      "target_shape": "square",
+      "placed_shapes": 22,
+      "non_overlapping_verified": true
+    }
+  },
+  {
+    "task_id": "task_006",
+    "task_type": "table_lookup",
+    "difficulty": "hard",
+    "image_path": "live_multi_model/task_006_table.png",
+    "question": "In the table, what is the 'Revenue ($)' value for SKU-709? Reply with ONLY the number.",
+    "ground_truth": "3675",
+    "answer_type": "integer",
+    "metadata": {
+      "target_sku": "SKU-709",
+      "column": "Revenue ($)"
+    }
+  }
+]

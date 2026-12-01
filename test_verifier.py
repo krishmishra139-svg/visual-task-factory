@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from PIL import Image, UnidentifiedImageError
 from generator import generate_dataset
-from evaluator import grade_response, evaluate_dataset, query_gemini, compare_models
+from evaluator import grade_response, evaluate_dataset, query_gemini, query_groq, compare_models
 
 
 def validate_manifest_schema(manifest_path: Path) -> list[dict]:
@@ -53,16 +53,17 @@ def test_generator_creates_valid_unambiguous_tasks(tmp_path):
 
 
 def test_grader_accepts_valid_formats():
-    """Verifies normalization handles whitespace, punctuation, and number formatting."""
+    """Verifies normalization handles whitespace, punctuation, JSON output, and number formatting."""
     assert grade_response("  Alpha. ", "Alpha", "exact_string")[0] is True
     assert grade_response("The answer is 1,250 units", "1250", "integer")[0] is True
+    assert grade_response('{"answer": "42"}', "42", "integer")[0] is True
 
 
 def test_mutation_catches_wrong_and_invalid_responses():
     """Mutation test: proves wrong, hallucinated, empty, and conflicting numeric responses always score False."""
     assert grade_response("Beta", "Alpha", "exact_string")[0] is False
     assert grade_response("999", "1250", "integer")[0] is False
-    assert grade_response("5 objects, but my final answer is 7", "5", "integer")[0] is False
+    assert grade_response("My first answer is 5, but the correct answer is 7", "5", "integer")[0] is False
     assert grade_response("I cannot tell from the image", "12", "integer")[0] is False
     assert grade_response("", "Alpha", "exact_string")[0] is False
 
@@ -100,7 +101,7 @@ def test_mutation_catches_duplicate_ids_and_missing_fields(tmp_path):
 
 
 def test_api_failure_and_missing_key_handling(tmp_path, monkeypatch):
-    """Verifies clean error handling when API key is missing."""
+    """Verifies clean error handling when GEMINI_API_KEY or GROQ_API_KEY is missing."""
     generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=11)
     img_path = str(tmp_path / "task_001_bar.png")
 
@@ -108,9 +109,13 @@ def test_api_failure_and_missing_key_handling(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="GEMINI_API_KEY"):
         query_gemini(img_path, "Which bar is tallest?")
 
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="GROQ_API_KEY"):
+        query_groq(img_path, "Which bar is tallest?")
+
 
 def test_multi_provider_adapters_receive_identical_inputs(tmp_path, monkeypatch):
-    """Verifies Gemini, OpenAI, and Anthropic adapters receive identical image & question payloads."""
+    """Verifies Google Gemini and Groq adapters receive identical image & question payloads."""
     generate_dataset(count=3, difficulty="hard", output_dir=str(tmp_path), seed=21)
     manifest = str(tmp_path / "manifest.json")
     seen_calls = []
@@ -126,45 +131,32 @@ def test_multi_provider_adapters_receive_identical_inputs(tmp_path, monkeypatch)
             "error": None,
         }
 
-    def fake_openai(img, q, model_name="gpt-6.1-terra"):
-        seen_calls.append(("openai", model_name, img, q))
+    def fake_groq(img, q, model_name="qwen/qwen3.8-27b"):
+        seen_calls.append(("groq", model_name, img, q))
         return {
-            "provider": "openai",
+            "provider": "groq",
             "model_id": model_name,
             "text": "Alpha",
-            "latency_ms": 520.0,
-            "token_usage": {"input_tokens": 510, "output_tokens": 2},
-            "error": None,
-        }
-
-    def fake_anthropic(img, q, model_name="claude-sonnet-5-5"):
-        seen_calls.append(("anthropic", model_name, img, q))
-        return {
-            "provider": "anthropic",
-            "model_id": model_name,
-            "text": "Alpha",
-            "latency_ms": 480.0,
-            "token_usage": {"input_tokens": 495, "output_tokens": 2},
+            "latency_ms": 540.0,
+            "token_usage": {"input_tokens": 2048, "output_tokens": 2},
             "error": None,
         }
 
     monkeypatch.setattr("evaluator.query_gemini", fake_gemini)
-    monkeypatch.setattr("evaluator.query_openai", fake_openai)
-    monkeypatch.setattr("evaluator.query_anthropic", fake_anthropic)
+    monkeypatch.setattr("evaluator.query_groq", fake_groq)
 
     comp_path = str(tmp_path / "comparison.json")
     summary = compare_models(
         manifest_path=manifest,
-        models=["gemini-3.5-flash-lite", "gpt-6.1-terra", "claude-sonnet-5-5"],
+        models=["gemini-3.5-flash-lite", "qwen/qwen3.8-27b"],
         comparison_path=comp_path,
         dry_run=False,
     )
-    assert len(summary["models_compared"]) == 3
+    assert len(summary["models_compared"]) == 2
 
     gemini_inputs = [(img, q) for p, _, img, q in seen_calls if p == "gemini"]
-    openai_inputs = [(img, q) for p, _, img, q in seen_calls if p == "openai"]
-    anthropic_inputs = [(img, q) for p, _, img, q in seen_calls if p == "anthropic"]
-    assert gemini_inputs == openai_inputs == anthropic_inputs
+    groq_inputs = [(img, q) for p, _, img, q in seen_calls if p == "groq"]
+    assert gemini_inputs == groq_inputs
 
 
 def test_end_to_end_dry_run_pipeline(tmp_path):

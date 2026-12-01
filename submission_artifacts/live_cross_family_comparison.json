@@ -1,0 +1,45 @@
+{
+  "manifest_used": "live_multi_model\\manifest.json",
+  "models_compared": [
+    {
+      "provider": "gemini",
+      "model_id": "gemini-3.8-flash",
+      "overall_accuracy_pct": 0.0,
+      "passed": "0/6",
+      "avg_latency_ms": 0.0,
+      "total_tokens": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "api_errors": 6,
+      "accuracy_by_task_type": {
+        "bar_chart": 0.0,
+        "shape_counting": 0.0,
+        "table_lookup": 0.0
+      },
+      "accuracy_by_difficulty": {
+        "hard": 0.0
+      }
+    },
+    {
+      "provider": "groq",
+      "model_id": "qwen/qwen3.8-27b",
+      "overall_accuracy_pct": 33.33,
+      "passed": "2/6",
+      "avg_latency_ms": 600.2,
+      "total_tokens": {
+        "input_tokens": 4963,
+        "output_tokens": 9
+      },
+      "api_errors": 3,
+      "accuracy_by_task_type": {
+        "bar_chart": 50.0,
+        "shape_counting": 0.0,
+        "table_lookup": 50.0
+      },
+      "accuracy_by_difficulty": {
+        "hard": 33.33
+      }
+    }
+  ]
+}

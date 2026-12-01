@@ -1,0 +1,164 @@
+{
+  "provider": "groq",
+  "model_evaluated": "qwen/qwen3.8-27b",
+  "total_tasks": 6,
+  "passed_tasks": 2,
+  "failed_tasks": 4,
+  "api_errors": 3,
+  "overall_accuracy_pct": 33.33,
+  "avg_latency_ms": 600.2,
+  "total_token_usage": {
+    "input_tokens": 4963,
+    "output_tokens": 9
+  },
+  "accuracy_by_task_type": {
+    "bar_chart": {
+      "total": 2,
+      "passed": 1,
+      "accuracy_pct": 50.0
+    },
+    "shape_counting": {
+      "total": 2,
+      "passed": 0,
+      "accuracy_pct": 0.0
+    },
+    "table_lookup": {
+      "total": 2,
+      "passed": 1,
+      "accuracy_pct": 50.0
+    }
+  },
+  "accuracy_by_difficulty": {
+    "hard": {
+      "total": 6,
+      "passed": 2,
+      "accuracy_pct": 33.33
+    }
+  },
+  "failure_mode_analysis": {
+    "Incorrect answer": 1,
+    "API error": 3
+  },
+  "detailed_results": [
+    {
+      "task_id": "task_001",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "groq",
+      "model_id": "qwen/qwen3.8-27b",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Beta",
+      "model_raw_output": "Beta",
+      "model_normalized": "beta",
+      "latency_ms": 2599.2,
+      "token_usage": {
+        "input_tokens": 1822,
+        "output_tokens": 2
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    },
+    {
+      "task_id": "task_002",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "groq",
+      "model_id": "qwen/qwen3.8-27b",
+      "question": "How many purple squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "7",
+      "model_raw_output": "8",
+      "model_normalized": "8",
+      "latency_ms": 492.6,
+      "token_usage": {
+        "input_tokens": 1822,
+        "output_tokens": 2
+      },
+      "error": null,
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "Incorrect answer"
+    },
+    {
+      "task_id": "task_003",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "groq",
+      "model_id": "qwen/qwen3.8-27b",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-215? Reply with ONLY the number.",
+      "ground_truth": "4510",
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
+      "token_usage": {
+        "input_tokens": null,
+        "output_tokens": null
+      },
+      "error": "HTTP Error 403: Forbidden",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
+    },
+    {
+      "task_id": "task_004",
+      "task_type": "bar_chart",
+      "difficulty": "hard",
+      "provider": "groq",
+      "model_id": "qwen/qwen3.8-27b",
+      "question": "Which category has the SECOND highest bar value? Reply with ONLY the category name.",
+      "ground_truth": "Beta",
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
+      "token_usage": {
+        "input_tokens": null,
+        "output_tokens": null
+      },
+      "error": "HTTP Error 403: Forbidden",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
+    },
+    {
+      "task_id": "task_005",
+      "task_type": "shape_counting",
+      "difficulty": "hard",
+      "provider": "groq",
+      "model_id": "qwen/qwen3.8-27b",
+      "question": "How many green squares are in the image? Reply with ONLY a single integer.",
+      "ground_truth": "1",
+      "model_raw_output": "",
+      "model_normalized": "",
+      "latency_ms": 0.0,
+      "token_usage": {
+        "input_tokens": null,
+        "output_tokens": null
+      },
+      "error": "HTTP Error 403: Forbidden",
+      "passed": false,
+      "score": 0.0,
+      "failure_category": "API error"
+    },
+    {
+      "task_id": "task_006",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "provider": "groq",
+      "model_id": "qwen/qwen3.8-27b",
+      "question": "In the table, what is the 'Revenue ($)' value for SKU-709? Reply with ONLY the number.",
+      "ground_truth": "3675",
+      "model_raw_output": "3675",
+      "model_normalized": "3675",
+      "latency_ms": 509.6,
+      "token_usage": {
+        "input_tokens": 1319,
+        "output_tokens": 5
+      },
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "failure_category": null
+    }
+  ]
+}
