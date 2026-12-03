@@ -7,4 +7,4 @@
 [Seeded Task Spec] ──► [Pre-Render State] ──► [Post-Render Pixel-Mask Verifier]
                                                                │
                                                                ▼
-[JSON Report + 95% CI] ◄── [Deterministic Grader] ◄── [Provider Router: Gemini | OpenRouter | Groq]
+[JSON Report + 95% CI] ◄── [Deterministic Grader] ◄── [Provider Router: Gemini | Groq]

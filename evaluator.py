@@ -11,6 +11,7 @@ from pathlib import Path
 from PIL import Image
 from google import genai
 from generator import generate_dataset, generate_stratified_dataset
+from validator import validate_single_task
 
 
 SUPPORTED_PROVIDERS = {"auto", "gemini", "openrouter", "groq"}
@@ -93,7 +94,6 @@ def detect_provider(model_name: str, provider: str | None = None) -> str:
     if m.endswith(":free") or m.startswith("openrouter/"):
         return "openrouter"
     if "/" in m:
-        # Vendor-prefixed IDs (e.g., nvidia/..., google/gemma-..., qwen/...) route to OpenRouter unless prefixed groq/
         return "openrouter"
     return "gemini"
 
@@ -329,12 +329,16 @@ def evaluate_dataset(
     provider: str = "auto",
     dry_run: bool = False,
 ) -> dict:
-    """Evaluates a multimodal model on identical tasks and records accuracy, 95% CIs, provider & returned model ID."""
+    """
+    Independently validates every task via validate_single_task() prior to evaluation,
+    quarantining invalid tasks with recorded rejection reasons, and evaluates valid tasks.
+    """
     with open(manifest_path, "r", encoding="utf-8") as f:
         tasks = json.load(f)
 
     resolved_provider = detect_provider(model_name, provider) if not dry_run else "simulated"
     results = []
+    quarantined_invalid_tasks = []
     by_type = {}
     by_difficulty = {}
     failure_breakdown = {}
@@ -345,6 +349,11 @@ def evaluate_dataset(
     returned_models = set()
 
     for task in tasks:
+        verdict = validate_single_task(task)
+        if not verdict["valid"]:
+            quarantined_invalid_tasks.append(verdict)
+            continue
+
         t_type = task["task_type"]
         diff = task["difficulty"]
         by_type.setdefault(t_type, {"total": 0, "passed": 0})
@@ -410,7 +419,7 @@ def evaluate_dataset(
             "failure_category": failure_reason,
         })
 
-    total = len(tasks)
+    total = len(results)
     passed_count = sum(1 for r in results if r["passed"])
     accuracy = round((passed_count / total) * 100, 2) if total else 0.0
     overall_ci = wilson_confidence_interval(passed_count, total)
@@ -430,6 +439,8 @@ def evaluate_dataset(
         "models_returned_by_api": sorted(returned_models),
         "sample_tier": "large_scale_benchmark" if total >= 100 else "bounded_smoke_benchmark",
         "total_tasks": total,
+        "quarantined_count": len(quarantined_invalid_tasks),
+        "quarantined_invalid_tasks": quarantined_invalid_tasks,
         "passed_tasks": passed_count,
         "failed_tasks": total - passed_count,
         "api_errors": error_count,
@@ -486,6 +497,7 @@ def evaluate_multiseed(
         per_seed_summaries.append({
             "seed": s,
             "total_tasks": rep["total_tasks"],
+            "quarantined_count": rep["quarantined_count"],
             "passed_tasks": rep["passed_tasks"],
             "overall_accuracy_pct": rep["overall_accuracy_pct"],
             "overall_ci_95_pct": rep["overall_ci_95_pct"],
@@ -584,6 +596,7 @@ def compare_models(
             "overall_accuracy_pct": rep["overall_accuracy_pct"],
             "overall_ci_95_pct": rep["overall_ci_95_pct"],
             "passed": f"{rep['passed_tasks']}/{rep['total_tasks']}",
+            "quarantined_count": rep["quarantined_count"],
             "avg_latency_ms": rep["avg_latency_ms"],
             "total_tokens": rep["total_token_usage"],
             "api_errors": rep["api_errors"],

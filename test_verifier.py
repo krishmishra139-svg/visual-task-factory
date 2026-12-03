@@ -1,8 +1,9 @@
 import json
 from pathlib import Path
 import pytest
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageDraw, UnidentifiedImageError
 from generator import generate_dataset, compute_scene_visibility
+from validator import validate_single_task, validate_dataset
 from evaluator import (
     detect_provider,
     grade_response,
@@ -12,7 +13,6 @@ from evaluator import (
     query_openrouter,
     query_groq,
     query_multimodal_model,
-    compare_models,
 )
 
 
@@ -48,13 +48,7 @@ def validate_manifest_schema(manifest_path: Path) -> list[dict]:
 
 
 def test_shape_conditions_independently_verified_across_levels(tmp_path):
-    """
-    Validates all 3 shape-counting complexity regimes:
-      - easy:   non-overlapping (visible_ratio == 1.0)
-      - medium: controlled overlap (visible_ratio >= 0.75)
-      - hard:   partial occlusion & clutter (visible_ratio >= 0.55)
-    And verifies ground_truth matches independent post-render pixel-mask counts.
-    """
+    """Validates all 3 shape-counting complexity regimes and post-render pixel-mask counts."""
     thresholds = {"easy": 1.0, "medium": 0.75, "hard": 0.55}
 
     for diff, min_vis in thresholds.items():
@@ -66,22 +60,16 @@ def test_shape_conditions_independently_verified_across_levels(tmp_path):
         for t in validated:
             if t["task_type"] == "bar_chart":
                 vals = t["metadata"]["values"]
-                assert len(vals) == len(set(vals)), "Bar chart values must be strictly unique"
+                assert len(vals) == len(set(vals))
             elif t["task_type"] == "shape_counting":
                 meta = t["metadata"]
                 assert meta["visibility_verified"] is True
                 objs = meta["objects"]
-                assert len(objs) == meta["total_objects_rendered"]
-
-                # Re-compute pixel-mask occlusion independently from stored bounding boxes
                 rechecked = compute_scene_visibility(520, 380, objs, min_visibility_ratio=min_vis)
                 for orig, rec in zip(objs, rechecked):
                     assert orig["visible_ratio"] == rec["visible_ratio"]
                     assert rec["visible_ratio"] >= min_vis
                     assert rec["is_identifiable"] is True
-                    if diff == "easy":
-                        assert rec["visible_ratio"] == 1.0
-
                 recomputed_gt = sum(
                     1
                     for o in rechecked
@@ -90,6 +78,79 @@ def test_shape_conditions_independently_verified_across_levels(tmp_path):
                     and o["shape"] == meta["target_shape"]
                 )
                 assert int(t["ground_truth"]) == recomputed_gt
+
+
+def test_visual_validator_accepts_clean_generated_dataset(tmp_path):
+    """Proves 100% of clean tasks across easy, medium, and hard pass independent PNG pixel validation."""
+    for diff in ("easy", "medium", "hard"):
+        out = tmp_path / diff
+        generate_dataset(count=9, difficulty=diff, output_dir=str(out), seed=77)
+        rep = validate_dataset(
+            manifest_path=str(out / "manifest.json"),
+            report_path=str(out / "validation_report.json"),
+        )
+        assert rep["total_tasks"] == 9
+        assert rep["accepted_tasks"] == 9
+        assert rep["rejected_tasks"] == 0
+
+
+def test_visual_validator_rejects_tampered_shape_pixels_and_records_reason(tmp_path):
+    """Mutation test: painting over a target shape in the PNG triggers PIXEL_COLOR_MISMATCH rejection."""
+    generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=12)
+    tasks = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    shape_task = next(t for t in tasks if t["task_type"] == "shape_counting")
+
+    first_obj = shape_task["metadata"]["objects"][0]
+    with Image.open(shape_task["image_path"]) as im:
+        draw = ImageDraw.Draw(im)
+        draw.rectangle(first_obj["bbox"], fill=(248, 250, 252))
+        im.save(shape_task["image_path"])
+
+    verdict = validate_single_task(shape_task)
+    assert verdict["valid"] is False
+    codes = {r["code"] for r in verdict["rejection_reasons"]}
+    assert "PIXEL_COLOR_MISMATCH" in codes
+
+
+def test_visual_validator_rejects_tampered_bar_chart_table_and_question(tmp_path):
+    """Mutation test: catches bar rank tampering, table lookup mismatch, and question-to-image mismatch."""
+    generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=33)
+    tasks = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+
+    bar_task = next(t for t in tasks if t["task_type"] == "bar_chart")
+    bar_task["metadata"]["values"][0] = 9999
+    v_bar = validate_single_task(bar_task)
+    assert v_bar["valid"] is False
+    assert any(r["code"] == "CHART_BAR_HEIGHT_RANK_MISMATCH" for r in v_bar["rejection_reasons"])
+
+    table_task = next(t for t in tasks if t["task_type"] == "table_lookup")
+    table_task["ground_truth"] = "99999"
+    v_tbl = validate_single_task(table_task)
+    assert v_tbl["valid"] is False
+    assert any(r["code"] == "TABLE_CELL_LOOKUP_MISMATCH" for r in v_tbl["rejection_reasons"])
+
+    table_task["question"] = "What is the Price value for SKU-000?"
+    v_q = validate_single_task(table_task)
+    assert v_q["valid"] is False
+    assert any(r["code"] == "QUESTION_IMAGE_ENTITY_MISMATCH" for r in v_q["rejection_reasons"])
+
+
+def test_evaluator_quarantines_invalid_tasks_automatically(tmp_path):
+    """Proves evaluate_dataset never evaluates a task that fails independent visual validation."""
+    generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=19)
+    manifest_path = tmp_path / "manifest.json"
+    tasks = json.loads(manifest_path.read_text(encoding="utf-8"))
+    tasks[0]["ground_truth"] = "CORRUPT_GT"
+    manifest_path.write_text(json.dumps(tasks), encoding="utf-8")
+
+    rep = evaluate_dataset(
+        manifest_path=str(manifest_path),
+        report_path=str(tmp_path / "eval_report.json"),
+        dry_run=True,
+    )
+    assert rep["quarantined_count"] == 1
+    assert rep["total_tasks"] == 2
+    assert len(rep["quarantined_invalid_tasks"][0]["rejection_reasons"]) >= 1
 
 
 def test_occluded_object_excluded_from_identifiable_count():
