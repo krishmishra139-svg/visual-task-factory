@@ -13,6 +13,9 @@ from google import genai
 from generator import generate_dataset, generate_stratified_dataset
 
 
+SUPPORTED_PROVIDERS = {"auto", "gemini", "openrouter", "groq"}
+
+
 def wilson_confidence_interval(passed: int, total: int, z: float = 1.96) -> list[float]:
     """Computes the 95% Wilson score confidence interval (in %) for binomial accuracy."""
     if total == 0:
@@ -73,12 +76,33 @@ def classify_failure(predicted_raw: str, predicted_norm: str, error_msg: str | N
 
 
 def detect_provider(model_name: str, provider: str | None = None) -> str:
-    """Routes native Gemini models to 'gemini' and Groq-hosted models to 'groq'."""
-    if provider and provider != "auto":
-        return provider.lower()
-    if "/" in model_name or model_name.startswith("qwen") or model_name.startswith("meta-llama"):
+    """
+    Strictly resolves provider selection across ('auto', 'gemini', 'openrouter', 'groq').
+    Explicit provider values ('gemini', 'openrouter', 'groq') are NEVER silently overridden.
+    """
+    if provider is not None:
+        normalized_p = provider.strip().lower()
+        if normalized_p not in SUPPORTED_PROVIDERS:
+            raise ValueError(f"Unsupported provider '{provider}'. Expected one of {sorted(SUPPORTED_PROVIDERS)}.")
+        if normalized_p != "auto":
+            return normalized_p
+
+    m = model_name.strip().lower()
+    if m.startswith("groq/"):
         return "groq"
+    if m.endswith(":free") or m.startswith("openrouter/"):
+        return "openrouter"
+    if "/" in m:
+        # Vendor-prefixed IDs (e.g., nvidia/..., google/gemma-..., qwen/...) route to OpenRouter unless prefixed groq/
+        return "openrouter"
     return "gemini"
+
+
+def _strip_provider_prefix(model_name: str, provider: str) -> str:
+    """Strips optional 'groq/' routing prefix when sending model ID to Groq's API."""
+    if provider == "groq" and model_name.lower().startswith("groq/"):
+        return model_name.split("/", 1)[1]
+    return model_name
 
 
 def _encode_image_b64(image_path: str) -> str:
@@ -86,7 +110,7 @@ def _encode_image_b64(image_path: str) -> str:
 
 
 def query_gemini(image_path: str, question: str, model_name: str = "gemini-3.5-flash-lite") -> dict:
-    """Adapter 1: Google Gemini Vision API (no silent model substitution)."""
+    """Adapter 1: Google Gemini Vision API."""
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY environment variable is not set.")
@@ -106,8 +130,9 @@ def query_gemini(image_path: str, question: str, model_name: str = "gemini-3.5-f
                 "output_tokens": getattr(usage, "candidates_token_count", None),
             }
             return {
-                "provider": "google-gemini",
-                "model_id": model_name,
+                "provider": "gemini",
+                "model_requested": model_name,
+                "model_id": getattr(resp, "model_version", None) or model_name,
                 "text": resp.text.strip() if resp.text else "",
                 "latency_ms": latency_ms,
                 "token_usage": tokens,
@@ -123,15 +148,79 @@ def query_gemini(image_path: str, question: str, model_name: str = "gemini-3.5-f
     raise last_err
 
 
-def query_groq(image_path: str, question: str, model_name: str = "qwen/qwen3.8-27b") -> dict:
-    """Adapter 2: Groq Cloud Multimodal Vision API."""
-    api_key = os.environ.get("GROQ_API_KEY")
+def query_openrouter(image_path: str, question: str, model_name: str = "openrouter/free") -> dict:
+    """Adapter 2: Genuine OpenRouter Multimodal Chat Completions API (https://openrouter.ai/api/v1/chat/completions)."""
+    api_key = os.environ.get("OPENROUTER_API_KEY")
     if not api_key:
-        raise RuntimeError("GROQ_API_KEY environment variable is not set.")
+        raise RuntimeError("OPENROUTER_API_KEY environment variable is not set.")
 
     b64 = _encode_image_b64(image_path)
     payload = {
         "model": model_name,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": question},
+                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
+                ],
+            }
+        ],
+        "max_tokens": 128,
+        "temperature": 0,
+    }
+    req = urllib.request.Request(
+        "https://openrouter.ai/api/v1/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://github.com/krishmishra139-svg/visual-task-factory",
+            "X-Title": "Visual Task Factory Benchmark",
+        },
+        method="POST",
+    )
+
+    last_err = None
+    for attempt in range(3):
+        t0 = time.perf_counter()
+        try:
+            with urllib.request.urlopen(req, timeout=45) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+            text = data["choices"][0]["message"]["content"].strip()
+            usage = data.get("usage", {})
+            return {
+                "provider": "openrouter",
+                "model_requested": model_name,
+                "model_id": data.get("model", model_name),
+                "text": text,
+                "latency_ms": latency_ms,
+                "token_usage": {
+                    "input_tokens": usage.get("prompt_tokens"),
+                    "output_tokens": usage.get("completion_tokens"),
+                },
+                "error": None,
+            }
+        except Exception as e:
+            last_err = e
+            if "429" in str(e) or "503" in str(e):
+                time.sleep(3 * (attempt + 1))
+            else:
+                raise
+    raise last_err
+
+
+def query_groq(image_path: str, question: str, model_name: str = "qwen/qwen3.8-27b") -> dict:
+    """Adapter 3: Genuine Groq Cloud Multimodal API (https://api.groq.com/openai/v1/chat/completions)."""
+    api_key = os.environ.get("GROQ_API_KEY")
+    if not api_key:
+        raise RuntimeError("GROQ_API_KEY environment variable is not set.")
+
+    api_model = _strip_provider_prefix(model_name, "groq")
+    b64 = _encode_image_b64(image_path)
+    payload = {
+        "model": api_model,
         "messages": [
             {
                 "role": "user",
@@ -166,7 +255,8 @@ def query_groq(image_path: str, question: str, model_name: str = "qwen/qwen3.8-2
             usage = data.get("usage", {})
             return {
                 "provider": "groq",
-                "model_id": data.get("model", model_name),
+                "model_requested": model_name,
+                "model_id": data.get("model", api_model),
                 "text": text,
                 "latency_ms": latency_ms,
                 "token_usage": {
@@ -178,22 +268,31 @@ def query_groq(image_path: str, question: str, model_name: str = "qwen/qwen3.8-2
         except Exception as e:
             last_err = e
             if "429" in str(e) or "503" in str(e):
-                time.sleep(5 * (attempt + 1))
+                time.sleep(4 * (attempt + 1))
             else:
                 raise
     raise last_err
 
 
 def query_multimodal_model(image_path: str, question: str, model_name: str, provider: str = "auto") -> dict:
-    """Unified provider interface sending identical image + question to Google Gemini or Groq."""
+    """
+    Unified dispatcher routing identically formatted image + question payloads to:
+      - 'gemini'     -> query_gemini
+      - 'openrouter' -> query_openrouter
+      - 'groq'       -> query_groq
+    """
     resolved = detect_provider(model_name, provider)
+    if resolved == "gemini":
+        return query_gemini(image_path, question, model_name=model_name)
+    if resolved == "openrouter":
+        return query_openrouter(image_path, question, model_name=model_name)
     if resolved == "groq":
         return query_groq(image_path, question, model_name=model_name)
-    return query_gemini(image_path, question, model_name=model_name)
+    raise ValueError(f"Unrecognized resolved provider: {resolved}")
 
 
 def simulate_model_response(task: dict, model_name: str = "simulated-vision-baseline") -> dict:
-    """Offline deterministic baseline simulator with realistic difficulty & task-type sensitivity."""
+    """Offline deterministic baseline simulator with difficulty & task-type sensitivity."""
     rng = random.Random(f"{task['task_id']}:{model_name}")
     base_prob = {"easy": 0.94, "medium": 0.81, "hard": 0.66}[task["difficulty"]]
     type_offset = {"bar_chart": 0.03, "shape_counting": -0.02, "table_lookup": -0.01}.get(task["task_type"], 0.0)
@@ -214,6 +313,7 @@ def simulate_model_response(task: dict, model_name: str = "simulated-vision-base
 
     return {
         "provider": "simulated",
+        "model_requested": model_name,
         "model_id": model_name,
         "text": text,
         "latency_ms": latency_ms,
@@ -229,10 +329,11 @@ def evaluate_dataset(
     provider: str = "auto",
     dry_run: bool = False,
 ) -> dict:
-    """Evaluates a multimodal model on identical tasks and records accuracy, 95% CIs, latency & tokens."""
+    """Evaluates a multimodal model on identical tasks and records accuracy, 95% CIs, provider & returned model ID."""
     with open(manifest_path, "r", encoding="utf-8") as f:
         tasks = json.load(f)
 
+    resolved_provider = detect_provider(model_name, provider) if not dry_run else "simulated"
     results = []
     by_type = {}
     by_difficulty = {}
@@ -241,6 +342,7 @@ def evaluate_dataset(
     total_input_tokens = 0
     total_output_tokens = 0
     error_count = 0
+    returned_models = set()
 
     for task in tasks:
         t_type = task["task_type"]
@@ -262,15 +364,17 @@ def evaluate_dataset(
             except Exception as exc:
                 error_count += 1
                 call_res = {
-                    "provider": detect_provider(model_name, provider),
+                    "provider": resolved_provider,
+                    "model_requested": model_name,
                     "model_id": model_name,
                     "text": "",
                     "latency_ms": 0.0,
                     "token_usage": {"input_tokens": None, "output_tokens": None},
                     "error": str(exc),
                 }
-            time.sleep(3.0 if detect_provider(model_name, provider) == "groq" else 0.5)
+            time.sleep(3.0 if resolved_provider in ("openrouter", "groq") else 0.5)
 
+        returned_models.add(call_res["model_id"])
         latencies.append(call_res["latency_ms"])
         in_tok = call_res["token_usage"].get("input_tokens") or 0
         out_tok = call_res["token_usage"].get("output_tokens") or 0
@@ -290,7 +394,9 @@ def evaluate_dataset(
             "task_id": task["task_id"],
             "task_type": t_type,
             "difficulty": diff,
+            "provider_requested": provider,
             "provider": call_res["provider"],
+            "model_requested": call_res.get("model_requested", model_name),
             "model_id": call_res["model_id"],
             "question": task["question"],
             "ground_truth": task["ground_truth"],
@@ -318,8 +424,10 @@ def evaluate_dataset(
         stats["ci_95_pct"] = wilson_confidence_interval(stats["passed"], stats["total"])
 
     report = {
-        "provider": detect_provider(model_name, provider) if not dry_run else "simulated",
+        "provider_requested": provider,
+        "provider": resolved_provider,
         "model_evaluated": model_name,
+        "models_returned_by_api": sorted(returned_models),
         "sample_tier": "large_scale_benchmark" if total >= 100 else "bounded_smoke_benchmark",
         "total_tasks": total,
         "passed_tasks": passed_count,
@@ -450,10 +558,11 @@ def compare_models(
     comparison_path: str = "generated_tasks/model_comparison.json",
     dry_run: bool = False,
 ) -> dict:
-    """Runs identical images and questions across Google Gemini and Groq frontier vision models."""
+    """Runs identical images and questions across Google Gemini, OpenRouter, and Groq models."""
     target_models = models or [
         "gemini-3.5-flash-lite",
-        "qwen/qwen3.8-27b",
+        "openrouter/free",
+        "groq/qwen/qwen3.8-27b",
     ]
     leaderboard = []
 
@@ -464,11 +573,13 @@ def compare_models(
             manifest_path=manifest_path,
             report_path=str(per_model_report),
             model_name=m,
+            provider="auto",
             dry_run=dry_run,
         )
         leaderboard.append({
             "provider": rep["provider"],
-            "model_id": rep["model_evaluated"],
+            "model_requested": rep["model_evaluated"],
+            "models_returned_by_api": rep["models_returned_by_api"],
             "sample_tier": rep["sample_tier"],
             "overall_accuracy_pct": rep["overall_accuracy_pct"],
             "overall_ci_95_pct": rep["overall_ci_95_pct"],

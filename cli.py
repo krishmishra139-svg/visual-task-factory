@@ -41,7 +41,13 @@ def generate_benchmark(easy, medium, hard, output_dir, seed):
 @click.option("--manifest", default="generated_tasks/manifest.json", show_default=True)
 @click.option("--report", default="generated_tasks/eval_report.json", show_default=True)
 @click.option("--model", default="gemini-3.5-flash-lite", show_default=True)
-@click.option("--provider", type=click.Choice(["auto", "gemini", "groq"]), default="auto", show_default=True)
+@click.option(
+    "--provider",
+    type=click.Choice(["auto", "gemini", "openrouter", "groq"]),
+    default="auto",
+    show_default=True,
+    help="Target API provider ('auto', 'gemini', 'openrouter', or 'groq').",
+)
 @click.option("--dry-run", is_flag=True, help="Run offline baseline simulator without calling live API.")
 def evaluate(manifest, report, model, provider, dry_run):
     """Evaluate a multimodal AI model against generated visual tasks with 95% confidence intervals."""
@@ -54,6 +60,7 @@ def evaluate(manifest, report, model, provider, dry_run):
         fg="cyan",
         bold=True,
     )
+    click.echo(f"Returned API Model(s): {', '.join(summary['models_returned_by_api'])}")
     click.echo(
         f"Overall Accuracy: {summary['overall_accuracy_pct']}% ({summary['passed_tasks']}/{summary['total_tasks']}) "
         f"| 95% CI: [{ci[0]}%, {ci[1]}%]"
@@ -127,22 +134,22 @@ def eval_multiseed_cmd(seeds, easy, medium, hard, output_dir, report, model, liv
 @click.option("--manifest", default="generated_tasks/manifest.json", show_default=True)
 @click.option(
     "--models",
-    default="gemini-3.5-flash-lite,qwen/qwen3.8-27b",
+    default="gemini-3.5-flash-lite,openrouter/free,groq/qwen/qwen3.8-27b",
     show_default=True,
-    help="Comma-separated list of models across Google Gemini and Groq Cloud.",
+    help="Comma-separated list of models across Google Gemini, OpenRouter, and Groq Cloud.",
 )
 @click.option("--output", default="generated_tasks/model_comparison.json", show_default=True)
 @click.option("--dry-run", is_flag=True, help="Run cross-family comparison in offline simulation mode.")
 def compare(manifest, models, output, dry_run):
-    """Benchmark Google Gemini and Groq Cloud frontier vision families on identical images and questions."""
+    """Benchmark Google Gemini, OpenRouter, and Groq Cloud frontier vision models on identical inputs."""
     model_list = [m.strip() for m in models.split(",") if m.strip()]
     summary = compare_models(manifest_path=manifest, models=model_list, comparison_path=output, dry_run=dry_run)
     click.secho("\n=== Cross-Model Frontier Benchmark Comparison ===", fg="cyan", bold=True)
     for row in summary["models_compared"]:
         ci = row["overall_ci_95_pct"]
         click.echo(
-            f"  - [{row['provider']}] {row['model_id']}: {row['overall_accuracy_pct']}% ({row['passed']}, "
-            f"95% CI [{ci[0]}%, {ci[1]}%]) | Avg Latency: {row['avg_latency_ms']} ms"
+            f"  - [{row['provider']}] {row['model_requested']} (returned: {', '.join(row['models_returned_by_api'])}): "
+            f"{row['overall_accuracy_pct']}% ({row['passed']}, 95% CI [{ci[0]}%, {ci[1]}%]) | {row['avg_latency_ms']} ms"
         )
     click.secho(f"\n[OK] Comparison matrix saved to '{output}'.", fg="green")
 
@@ -151,7 +158,12 @@ def compare(manifest, models, output, dry_run):
 @click.option("--count", default=9, show_default=True)
 @click.option("--difficulty", type=click.Choice(["easy", "medium", "hard"]), default="hard", show_default=True)
 @click.option("--model", default="gemini-3.5-flash-lite", show_default=True)
-@click.option("--provider", type=click.Choice(["auto", "gemini", "groq"]), default="auto", show_default=True)
+@click.option(
+    "--provider",
+    type=click.Choice(["auto", "gemini", "openrouter", "groq"]),
+    default="auto",
+    show_default=True,
+)
 @click.option("--dry-run", is_flag=True, help="Use offline simulator instead of live API.")
 @click.pass_context
 def run_all(ctx, count, difficulty, model, provider, dry_run):

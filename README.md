@@ -3,19 +3,24 @@
 An automated synthetic visual benchmark generator and deterministic verification framework for evaluating frontier multimodal AI models (**Innodata AI Hackathon — Track 2**).
 
 ## Overview
-Visual Task Factory eliminates benchmark contamination and manual annotation bottlenecks by programmatically generating fresh visual reasoning tasks with **verified, unambiguous ground truth** prior to image rendering, evaluating multiple frontier vision model families across **Google Gemini** and **OpenRouter** on identical inputs, and grading responses deterministically.
+Visual Task Factory programmatically generates synthetic visual reasoning tasks with **independently verified ground truth**, routes identical image + prompt payloads across **Google Gemini**, **OpenRouter**, and **Groq Cloud**, and reports accuracy with **95% Wilson score confidence intervals**.
 
-### Visual Task Domains (`easy`, `medium`, `hard`)
-1. **Data Charts (`bar_chart`):** Evaluates value comparison and rank discrimination (rotated x-axis labels and strictly unique close-delta integer values in `hard` mode, guaranteeing zero tie ambiguity).
-2. **Spatial & Object Counting (`shape_counting`):** Evaluates attribute-shape binding (`red circle`, `blue square`, etc.) using bounding-box verified non-overlapping placement so 100% of target objects have unambiguous visual evidence.
-3. **Structured Table Lookup (`table_lookup`):** Evaluates dense grid OCR and row-column alignment across multi-row SKU metric tables.
+### Visual Task Domains & Verified Difficulty Conditions
+1. **Data Charts (`bar_chart`):** Strictly unique integer bar heights (zero tie ambiguity) with rotated x-axis labels and close-delta values in `hard` mode.
+2. **Spatial & Object Counting (`shape_counting`):** Three independently validated visibility conditions verified via post-render per-object pixel occlusion masks:
+   * **Level 1 (`easy` — Clear objects):** Strictly non-overlapping shapes (`100%` visible area, distinct colors/sizes).
+   * **Level 2 (`medium` — Moderate complexity):** Controlled overlap (`>= 75%` visible area per object, closer spacing, 11–15 objects).
+   * **Level 3 (`hard` — Difficult scenes):** Partial occlusion (`>= 55%` visible area per object, dense clutter, 16–22 objects, and similar color distractors).
+3. **Structured Table Lookup (`table_lookup`):** Multi-row SKU metric grids testing dense OCR and row-column alignment.
 
 ---
 
-## Installation & Setup
+## Setup & API Keys
 
-1. **Clone the repository and create a virtual environment:**
-   ```bash
-   git clone [https://github.com/krishmishra139-svg/visual-task-factory.git](https://github.com/krishmishra139-svg/visual-task-factory.git)
-   cd visual-task-factory
-   python -m venv venv
+```bash
+git clone [https://github.com/krishmishra139-svg/visual-task-factory.git](https://github.com/krishmishra139-svg/visual-task-factory.git)
+cd visual-task-factory
+python -m venv venv
+# Windows PowerShell: .\venv\Scripts\Activate.ps1
+# Linux / macOS:      source venv/bin/activate
+pip install -r requirements.txt
