@@ -1,14 +1,16 @@
+import copy
 import json
 import math
 import re
 from pathlib import Path
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageDraw, UnidentifiedImageError
 from generator import (
     DIFFICULTY_SHAPE_SPECS,
     PALETTE_HARD_CLUTTER,
     PALETTE_STANDARD,
     _shape_pixel_mask,
     compute_scene_visibility,
+    generate_dataset,
 )
 
 
@@ -162,7 +164,6 @@ def validate_bar_chart_visually(task: dict, img: Image.Image) -> tuple[bool, lis
             "detail": f"Duplicate values present in chart: {values}",
         })
 
-    # Measure painted bar pixel heights directly from the PNG image
     rgb_img = img.convert("RGB")
     w, h = rgb_img.size
     px = rgb_img.load()
@@ -176,7 +177,6 @@ def validate_bar_chart_visually(task: dict, img: Image.Image) -> tuple[bool, lis
         ]
         col_heights.append((max(blue_y) - min(blue_y) + 1) if len(blue_y) >= 8 else 0)
 
-    # Group contiguous non-zero x-columns into individual rendered bars
     rendered_bar_heights = []
     in_bar = False
     current_slice = []
@@ -403,4 +403,100 @@ def validate_dataset(
     with open(report_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
 
+    return report
+
+
+def run_mutation_suite(
+    work_dir: str = "mutation_audit_tmp",
+    report_path: str = "submission_artifacts/mutation_testing_report.json",
+) -> dict:
+    """
+    Executes a deterministic 8-mutant benchmark against validate_single_task
+    and outputs a verifiable mutation score report (Mutants Killed / Total Mutants).
+    """
+    base_dir = Path(work_dir)
+    base_dir.mkdir(parents=True, exist_ok=True)
+    clean_tasks = generate_dataset(count=6, difficulty="easy", output_dir=str(base_dir / "clean"), seed=4242)
+
+    shape_base = copy.deepcopy(next(t for t in clean_tasks if t["task_type"] == "shape_counting"))
+    bar_base = copy.deepcopy(next(t for t in clean_tasks if t["task_type"] == "bar_chart"))
+    table_base = copy.deepcopy(next(t for t in clean_tasks if t["task_type"] == "table_lookup"))
+
+    mutants = []
+
+    # MUT-01: Off-by-one ground truth (+1)
+    m1 = copy.deepcopy(shape_base)
+    m1["ground_truth"] = str(int(m1["ground_truth"]) + 1)
+    mutants.append(("MUT-01_off_by_one_ground_truth", m1, "GROUND_TRUTH_MISMATCH"))
+
+    # MUT-02: Remove rendered object from PNG pixels
+    m2 = copy.deepcopy(shape_base)
+    m2_img = base_dir / "m2_removed_obj.png"
+    with Image.open(m2["image_path"]) as im:
+        draw = ImageDraw.Draw(im)
+        x0, y0, x1, y1 = m2["metadata"]["objects"][0]["bbox"]
+        draw.rectangle([x0 - 2, y0 - 2, x1 + 2, y1 + 2], fill=(248, 250, 252))
+        im.save(m2_img)
+    m2["image_path"] = str(m2_img)
+    mutants.append(("MUT-02_removed_object_from_png", m2, "PIXEL_COLOR_MISMATCH"))
+
+    # MUT-03: Change chart value without re-rendering bar heights
+    m3 = copy.deepcopy(bar_base)
+    vals = m3["metadata"]["values"]
+    min_i = vals.index(min(vals))
+    vals[min_i] = max(vals) + 20
+    m3["ground_truth"] = m3["metadata"]["labels"][min_i]
+    mutants.append(("MUT-03_changed_chart_value", m3, "CHART_BAR_HEIGHT_RANK_MISMATCH"))
+
+    # MUT-04: Introduce bar chart tie
+    m4 = copy.deepcopy(bar_base)
+    m4["metadata"]["values"][0] = m4["metadata"]["values"][1]
+    mutants.append(("MUT-04_chart_value_tie", m4, "CHART_VALUE_TIE"))
+
+    # MUT-05: Force two non-overlapping objects to overlap 100%
+    m5 = copy.deepcopy(shape_base)
+    m5["metadata"]["objects"][0]["bbox"] = copy.deepcopy(m5["metadata"]["objects"][1]["bbox"])
+    mutants.append(("MUT-05_forced_object_overlap", m5, "OCCLUSION_BELOW_THRESHOLD"))
+
+    # MUT-06: Out-of-bounds object position
+    m6 = copy.deepcopy(shape_base)
+    m6["metadata"]["objects"][0]["bbox"] = [-10, -10, 20, 20]
+    mutants.append(("MUT-06_out_of_bounds_position", m6, "OUT_OF_BOUNDS_POSITION"))
+
+    # MUT-07: Corrupt table cell lookup answer
+    m7 = copy.deepcopy(table_base)
+    m7["ground_truth"] = str(int(m7["ground_truth"]) + 99)
+    mutants.append(("MUT-07_corrupted_table_answer", m7, "TABLE_CELL_LOOKUP_MISMATCH"))
+
+    # MUT-08: Corrupt task metadata (delete ground_truth key)
+    m8 = copy.deepcopy(shape_base)
+    del m8["ground_truth"]
+    mutants.append(("MUT-08_corrupted_task_metadata", m8, "MISSING_MANIFEST_FIELDS"))
+
+    results = []
+    killed = 0
+    for name, payload, expected_code in mutants:
+        verdict = validate_single_task(payload)
+        detected_codes = [r["code"] for r in verdict["rejection_reasons"]]
+        is_killed = (not verdict["valid"]) and (expected_code in detected_codes)
+        if is_killed:
+            killed += 1
+        results.append({
+            "mutant_id": name,
+            "expected_rejection_code": expected_code,
+            "detected_rejection_codes": detected_codes,
+            "killed": is_killed,
+        })
+
+    total = len(mutants)
+    report = {
+        "total_mutants": total,
+        "mutants_killed": killed,
+        "mutants_survived": total - killed,
+        "mutation_score_pct": round((killed / total) * 100, 2),
+        "mutant_results": results,
+    }
+    Path(report_path).parent.mkdir(parents=True, exist_ok=True)
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
     return report

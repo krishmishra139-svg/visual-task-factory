@@ -1,0 +1,74 @@
+{
+  "total_mutants": 8,
+  "mutants_killed": 8,
+  "mutants_survived": 0,
+  "mutation_score_pct": 100.0,
+  "mutant_results": [
+    {
+      "mutant_id": "MUT-01_off_by_one_ground_truth",
+      "expected_rejection_code": "GROUND_TRUTH_MISMATCH",
+      "detected_rejection_codes": [
+        "GROUND_TRUTH_MISMATCH"
+      ],
+      "killed": true
+    },
+    {
+      "mutant_id": "MUT-02_removed_object_from_png",
+      "expected_rejection_code": "PIXEL_COLOR_MISMATCH",
+      "detected_rejection_codes": [
+        "PIXEL_COLOR_MISMATCH"
+      ],
+      "killed": true
+    },
+    {
+      "mutant_id": "MUT-03_changed_chart_value",
+      "expected_rejection_code": "CHART_BAR_HEIGHT_RANK_MISMATCH",
+      "detected_rejection_codes": [
+        "CHART_BAR_HEIGHT_RANK_MISMATCH"
+      ],
+      "killed": true
+    },
+    {
+      "mutant_id": "MUT-04_chart_value_tie",
+      "expected_rejection_code": "CHART_VALUE_TIE",
+      "detected_rejection_codes": [
+        "CHART_VALUE_TIE",
+        "CHART_BAR_HEIGHT_RANK_MISMATCH",
+        "GROUND_TRUTH_MISMATCH"
+      ],
+      "killed": true
+    },
+    {
+      "mutant_id": "MUT-05_forced_object_overlap",
+      "expected_rejection_code": "OCCLUSION_BELOW_THRESHOLD",
+      "detected_rejection_codes": [
+        "OCCLUSION_BELOW_THRESHOLD"
+      ],
+      "killed": true
+    },
+    {
+      "mutant_id": "MUT-06_out_of_bounds_position",
+      "expected_rejection_code": "OUT_OF_BOUNDS_POSITION",
+      "detected_rejection_codes": [
+        "OUT_OF_BOUNDS_POSITION"
+      ],
+      "killed": true
+    },
+    {
+      "mutant_id": "MUT-07_corrupted_table_answer",
+      "expected_rejection_code": "TABLE_CELL_LOOKUP_MISMATCH",
+      "detected_rejection_codes": [
+        "TABLE_CELL_LOOKUP_MISMATCH"
+      ],
+      "killed": true
+    },
+    {
+      "mutant_id": "MUT-08_corrupted_task_metadata",
+      "expected_rejection_code": "MISSING_MANIFEST_FIELDS",
+      "detected_rejection_codes": [
+        "MISSING_MANIFEST_FIELDS"
+      ],
+      "killed": true
+    }
+  ]
+}

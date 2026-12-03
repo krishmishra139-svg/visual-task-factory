@@ -1,0 +1,438 @@
+[
+  {
+    "task_id": "task_001",
+    "task_type": "bar_chart",
+    "difficulty": "easy",
+    "image_path": "mutation_audit_tmp/clean/task_001_bar.png",
+    "question": "Which category has the highest bar value? Answer with only the category name.",
+    "ground_truth": "Eta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "labels": [
+        "Eta",
+        "Gamma",
+        "Alpha",
+        "Epsilon"
+      ],
+      "values": [
+        75,
+        45,
+        35,
+        65
+      ],
+      "query_mode": "max"
+    }
+  },
+  {
+    "task_id": "task_002",
+    "task_type": "shape_counting",
+    "difficulty": "easy",
+    "image_path": "mutation_audit_tmp/clean/task_002_shapes.png",
+    "question": "How many blue squares are visible in the image? Answer with only an integer.",
+    "ground_truth": "1",
+    "answer_type": "integer",
+    "metadata": {
+      "condition_name": "Level 1 - Clear objects (non-overlapping)",
+      "target_color": "blue",
+      "target_shape": "square",
+      "total_objects_rendered": 9,
+      "min_visibility_threshold": 1.0,
+      "max_overlap_allowed": 0.0,
+      "non_overlapping_verified": true,
+      "visibility_verified": true,
+      "objects": [
+        {
+          "object_id": "obj_01",
+          "shape": "circle",
+          "color": "yellow",
+          "bbox": [
+            103,
+            267,
+            155,
+            319
+          ],
+          "layer_order": 0,
+          "intended_area_px": 2113,
+          "visible_area_px": 2113,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "shape": "circle",
+          "color": "red",
+          "bbox": [
+            282,
+            96,
+            334,
+            148
+          ],
+          "layer_order": 1,
+          "intended_area_px": 2113,
+          "visible_area_px": 2113,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "shape": "circle",
+          "color": "green",
+          "bbox": [
+            111,
+            145,
+            161,
+            195
+          ],
+          "layer_order": 2,
+          "intended_area_px": 1961,
+          "visible_area_px": 1961,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "shape": "triangle",
+          "color": "blue",
+          "bbox": [
+            55,
+            164,
+            117,
+            226
+          ],
+          "layer_order": 3,
+          "intended_area_px": 1985,
+          "visible_area_px": 1985,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "shape": "square",
+          "color": "red",
+          "bbox": [
+            196,
+            206,
+            254,
+            264
+          ],
+          "layer_order": 4,
+          "intended_area_px": 3481,
+          "visible_area_px": 3481,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_06",
+          "shape": "triangle",
+          "color": "yellow",
+          "bbox": [
+            426,
+            109,
+            486,
+            169
+          ],
+          "layer_order": 5,
+          "intended_area_px": 1861,
+          "visible_area_px": 1861,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_07",
+          "shape": "square",
+          "color": "yellow",
+          "bbox": [
+            438,
+            268,
+            494,
+            324
+          ],
+          "layer_order": 6,
+          "intended_area_px": 3249,
+          "visible_area_px": 3249,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_08",
+          "shape": "square",
+          "color": "blue",
+          "bbox": [
+            270,
+            166,
+            336,
+            232
+          ],
+          "layer_order": 7,
+          "intended_area_px": 4489,
+          "visible_area_px": 4489,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_09",
+          "shape": "circle",
+          "color": "red",
+          "bbox": [
+            244,
+            262,
+            304,
+            322
+          ],
+          "layer_order": 8,
+          "intended_area_px": 2821,
+          "visible_area_px": 2821,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_003",
+    "task_type": "table_lookup",
+    "difficulty": "easy",
+    "image_path": "mutation_audit_tmp/clean/task_003_table.png",
+    "question": "What is the Price value for SKU-334? Answer with only an integer.",
+    "ground_truth": "43",
+    "answer_type": "integer",
+    "metadata": {
+      "columns": [
+        "SKU",
+        "Units",
+        "Price",
+        "Stock"
+      ],
+      "rows": [
+        [
+          "SKU-334",
+          "75",
+          "43",
+          "153"
+        ],
+        [
+          "SKU-735",
+          "69",
+          "68",
+          "378"
+        ],
+        [
+          "SKU-987",
+          "65",
+          "43",
+          "227"
+        ],
+        [
+          "SKU-473",
+          "39",
+          "82",
+          "295"
+        ]
+      ],
+      "target_sku": "SKU-334",
+      "target_column": "Price"
+    }
+  },
+  {
+    "task_id": "task_004",
+    "task_type": "bar_chart",
+    "difficulty": "easy",
+    "image_path": "mutation_audit_tmp/clean/task_004_bar.png",
+    "question": "Which category has the lowest bar value? Answer with only the category name.",
+    "ground_truth": "Iota",
+    "answer_type": "exact_string",
+    "metadata": {
+      "labels": [
+        "Alpha",
+        "Iota",
+        "Delta",
+        "Kappa"
+      ],
+      "values": [
+        75,
+        15,
+        65,
+        85
+      ],
+      "query_mode": "min"
+    }
+  },
+  {
+    "task_id": "task_005",
+    "task_type": "shape_counting",
+    "difficulty": "easy",
+    "image_path": "mutation_audit_tmp/clean/task_005_shapes.png",
+    "question": "How many red triangles are visible in the image? Answer with only an integer.",
+    "ground_truth": "1",
+    "answer_type": "integer",
+    "metadata": {
+      "condition_name": "Level 1 - Clear objects (non-overlapping)",
+      "target_color": "red",
+      "target_shape": "triangle",
+      "total_objects_rendered": 7,
+      "min_visibility_threshold": 1.0,
+      "max_overlap_allowed": 0.0,
+      "non_overlapping_verified": true,
+      "visibility_verified": true,
+      "objects": [
+        {
+          "object_id": "obj_01",
+          "shape": "square",
+          "color": "yellow",
+          "bbox": [
+            135,
+            240,
+            197,
+            302
+          ],
+          "layer_order": 0,
+          "intended_area_px": 3969,
+          "visible_area_px": 3969,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "shape": "square",
+          "color": "blue",
+          "bbox": [
+            434,
+            240,
+            486,
+            292
+          ],
+          "layer_order": 1,
+          "intended_area_px": 2809,
+          "visible_area_px": 2809,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "shape": "triangle",
+          "color": "red",
+          "bbox": [
+            218,
+            81,
+            282,
+            145
+          ],
+          "layer_order": 2,
+          "intended_area_px": 2113,
+          "visible_area_px": 2113,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "shape": "square",
+          "color": "blue",
+          "bbox": [
+            215,
+            175,
+            277,
+            237
+          ],
+          "layer_order": 3,
+          "intended_area_px": 3969,
+          "visible_area_px": 3969,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "shape": "circle",
+          "color": "blue",
+          "bbox": [
+            37,
+            117,
+            85,
+            165
+          ],
+          "layer_order": 4,
+          "intended_area_px": 1793,
+          "visible_area_px": 1793,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_06",
+          "shape": "circle",
+          "color": "yellow",
+          "bbox": [
+            130,
+            138,
+            182,
+            190
+          ],
+          "layer_order": 5,
+          "intended_area_px": 2113,
+          "visible_area_px": 2113,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_07",
+          "shape": "square",
+          "color": "green",
+          "bbox": [
+            258,
+            32,
+            310,
+            84
+          ],
+          "layer_order": 6,
+          "intended_area_px": 2809,
+          "visible_area_px": 2809,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_006",
+    "task_type": "table_lookup",
+    "difficulty": "easy",
+    "image_path": "mutation_audit_tmp/clean/task_006_table.png",
+    "question": "What is the Units value for SKU-802? Answer with only an integer.",
+    "ground_truth": "86",
+    "answer_type": "integer",
+    "metadata": {
+      "columns": [
+        "SKU",
+        "Units",
+        "Price",
+        "Stock"
+      ],
+      "rows": [
+        [
+          "SKU-379",
+          "43",
+          "60",
+          "149"
+        ],
+        [
+          "SKU-960",
+          "97",
+          "38",
+          "445"
+        ],
+        [
+          "SKU-802",
+          "86",
+          "32",
+          "170"
+        ],
+        [
+          "SKU-800",
+          "21",
+          "34",
+          "139"
+        ]
+      ],
+      "target_sku": "SKU-802",
+      "target_column": "Units"
+    }
+  }
+]

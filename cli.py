@@ -1,6 +1,7 @@
 import click
 from generator import generate_dataset, generate_stratified_dataset
 from evaluator import evaluate_dataset, evaluate_multiseed, compare_models
+from validator import validate_dataset, run_mutation_suite
 
 
 @click.group()
@@ -37,6 +38,47 @@ def generate_benchmark(easy, medium, hard, output_dir, seed):
     )
 
 
+@cli.command("validate")
+@click.option("--manifest", default="generated_tasks/manifest.json", show_default=True)
+@click.option("--report", default="generated_tasks/validation_report.json", show_default=True)
+@click.option(
+    "--clean-manifest",
+    default=None,
+    help="Optional output path to write a filtered manifest containing only visually verified tasks.",
+)
+def validate_cmd(manifest, report, clean_manifest):
+    """Independently validate rendered PNGs, occlusion, chart heights, table cells, and ground-truth answers."""
+    summary = validate_dataset(
+        manifest_path=manifest, report_path=report, clean_manifest_path=clean_manifest
+    )
+    click.secho("\n=== Independent Visual Validation Report ===", fg="cyan", bold=True)
+    click.echo(
+        f"Accepted: {summary['accepted_tasks']}/{summary['total_tasks']} ({summary['pass_rate_pct']}%) "
+        f"| Rejected: {summary['rejected_tasks']}"
+    )
+    if summary["rejection_reason_summary"]:
+        click.echo("\nRecorded Rejection Reasons:")
+        for code, cnt in summary["rejection_reason_summary"].items():
+            click.echo(f"  - {code}: {cnt}")
+    click.secho(f"\n[OK] Validation report saved to '{report}'.", fg="green")
+
+
+@cli.command("mutation-test")
+@click.option("--report", default="submission_artifacts/mutation_testing_report.json", show_default=True)
+def mutation_test_cmd(report):
+    """Inject deliberate errors into generator/validator artifacts and verify 100% mutant kill rate."""
+    summary = run_mutation_suite(report_path=report)
+    click.secho("\n=== Mutation Testing Report ===", fg="cyan", bold=True)
+    click.echo(
+        f"Mutation Score: {summary['mutation_score_pct']}% "
+        f"({summary['mutants_killed']}/{summary['total_mutants']} killed, {summary['mutants_survived']} survived)"
+    )
+    for row in summary["mutant_results"]:
+        status = "KILLED" if row["killed"] else "SURVIVED"
+        click.echo(f"  - [{status}] {row['mutant_id']} -> {row['detected_rejection_codes']}")
+    click.secho(f"\n[OK] Mutation report saved to '{report}'.", fg="green")
+
+
 @cli.command()
 @click.option("--manifest", default="generated_tasks/manifest.json", show_default=True)
 @click.option("--report", default="generated_tasks/eval_report.json", show_default=True)
@@ -48,37 +90,60 @@ def generate_benchmark(easy, medium, hard, output_dir, seed):
     show_default=True,
     help="Target API provider ('auto', 'gemini', 'openrouter', or 'groq').",
 )
+@click.option("--timeout", "timeout_sec", default=30.0, show_default=True, help="Per-request API timeout in seconds.")
+@click.option("--max-retries", default=3, show_default=True, help="Maximum retry attempts on transient errors.")
 @click.option("--dry-run", is_flag=True, help="Run offline baseline simulator without calling live API.")
-def evaluate(manifest, report, model, provider, dry_run):
-    """Evaluate a multimodal AI model against generated visual tasks with 95% confidence intervals."""
+def evaluate(manifest, report, model, provider, timeout_sec, max_retries, dry_run):
+    """Evaluate a multimodal AI model with strict JSON parsing, identity verification & separated error reporting."""
     summary = evaluate_dataset(
-        manifest_path=manifest, report_path=report, model_name=model, provider=provider, dry_run=dry_run
+        manifest_path=manifest,
+        report_path=report,
+        model_name=model,
+        provider=provider,
+        dry_run=dry_run,
+        timeout_sec=timeout_sec,
+        max_retries=max_retries,
     )
-    ci = summary["overall_ci_95_pct"]
+    rel = summary["reliability_summary"]
+    repro = summary["reproducibility_metadata"]
+    e2e_ci = rel["end_to_end_ci_95_pct"]
+    ans_ci = rel["answered_only_ci_95_pct"]
+
     click.secho(
-        f"\n=== Evaluation Report ({summary['provider']} / {summary['model_evaluated']} | {summary['sample_tier']}) ===",
+        f"\n=== Evaluation Report ({summary['provider']} / {summary['model_requested']} | {summary['sample_tier']}) ===",
         fg="cyan",
         bold=True,
     )
-    click.echo(f"Returned API Model(s): {', '.join(summary['models_returned_by_api'])}")
+    click.echo(f"Run ID: {repro['run_id']} | Manifest SHA-256: {repro['manifest_sha256'][:16]}...")
     click.echo(
-        f"Overall Accuracy: {summary['overall_accuracy_pct']}% ({summary['passed_tasks']}/{summary['total_tasks']}) "
-        f"| 95% CI: [{ci[0]}%, {ci[1]}%]"
+        f"Returned API Model(s): {', '.join(summary['models_returned_by_api']) or 'None'} "
+        f"| Identity Mismatches: {summary['model_identity_mismatches']} "
+        f"| Strict JSON Compliance: {summary['strict_json_compliance_pct']}%"
+    )
+    click.echo(
+        f"Answered-Only Accuracy: {rel['answered_only_accuracy_pct']}% ({rel['model_correct']}/{rel['valid_model_responses']}) "
+        f"| 95% CI: [{ans_ci[0]}%, {ans_ci[1]}%]"
+    )
+    click.echo(
+        f"End-to-End Accuracy:    {rel['end_to_end_accuracy_pct']}% ({rel['model_correct']}/{summary['total_tasks']}) "
+        f"| 95% CI: [{e2e_ci[0]}%, {e2e_ci[1]}%]"
+    )
+    click.echo(
+        f"Separated Failures -> Model Mistakes: {rel['model_mistakes']} | API Failures: {rel['api_failures']} "
+        f"| Quarantined: {summary['quarantined_count']}"
     )
     click.echo(f"Avg Latency: {summary['avg_latency_ms']} ms | Tokens: {summary['total_token_usage']}")
-    click.echo("\nAccuracy by Task Type:")
-    for t_type, stats in summary["accuracy_by_task_type"].items():
-        t_ci = stats["ci_95_pct"]
-        click.echo(f"  - {t_type}: {stats['accuracy_pct']}% ({stats['passed']}/{stats['total']}) | 95% CI: [{t_ci[0]}%, {t_ci[1]}%]")
-    click.echo("\nAccuracy by Difficulty:")
-    for diff, stats in summary["accuracy_by_difficulty"].items():
-        d_ci = stats["ci_95_pct"]
-        click.echo(f"  - {diff}: {stats['accuracy_pct']}% ({stats['passed']}/{stats['total']}) | 95% CI: [{d_ci[0]}%, {d_ci[1]}%]")
-    if summary["failure_mode_analysis"]:
-        click.echo("\nObjective Failure Breakdown:")
-        for reason, cnt in summary["failure_mode_analysis"].items():
+
+    if summary["api_failure_analysis"]:
+        click.echo("\nAPI / Infrastructure Failures:")
+        for reason, cnt in summary["api_failure_analysis"].items():
             click.echo(f"  - {reason}: {cnt}")
-    click.secho(f"\n[OK] Full report saved to '{report}'.", fg="green")
+    if summary["model_mistake_analysis"]:
+        click.echo("\nModel Reasoning / Format Mistakes:")
+        for reason, cnt in summary["model_mistake_analysis"].items():
+            click.echo(f"  - {reason}: {cnt}")
+
+    click.secho(f"\n[OK] Full reproducible report saved to '{report}'.", fg="green")
 
 
 @cli.command("eval-multiseed")
@@ -113,20 +178,6 @@ def eval_multiseed_cmd(seeds, easy, medium, hard, output_dir, report, model, liv
         f"Mean Accuracy: {summary['mean_accuracy_pct']}% ± {summary['std_dev_across_seeds_pct']}% SD "
         f"| Pooled 95% CI: [{ci[0]}%, {ci[1]}%]"
     )
-    click.echo("\nPooled Accuracy by Task Type:")
-    for t_type, st in summary["by_task_type"].items():
-        t_ci = st["pooled_ci_95_pct"]
-        click.echo(
-            f"  - {t_type} (n={st['total_tasks']}): {st['mean_accuracy_pct']}% ± {st['std_dev_pct']}% "
-            f"| 95% CI: [{t_ci[0]}%, {t_ci[1]}%]"
-        )
-    click.echo("\nPooled Accuracy by Difficulty:")
-    for diff, st in summary["by_difficulty"].items():
-        d_ci = st["pooled_ci_95_pct"]
-        click.echo(
-            f"  - {diff} (n={st['total_tasks']}): {st['mean_accuracy_pct']}% ± {st['std_dev_pct']}% "
-            f"| 95% CI: [{d_ci[0]}%, {d_ci[1]}%]"
-        )
     click.secho(f"\n[OK] Multi-seed statistical report saved to '{report}'.", fg="green")
 
 
@@ -139,17 +190,27 @@ def eval_multiseed_cmd(seeds, easy, medium, hard, output_dir, report, model, liv
     help="Comma-separated list of models across Google Gemini, OpenRouter, and Groq Cloud.",
 )
 @click.option("--output", default="generated_tasks/model_comparison.json", show_default=True)
+@click.option("--timeout", "timeout_sec", default=30.0, show_default=True)
+@click.option("--max-retries", default=3, show_default=True)
 @click.option("--dry-run", is_flag=True, help="Run cross-family comparison in offline simulation mode.")
-def compare(manifest, models, output, dry_run):
+def compare(manifest, models, output, timeout_sec, max_retries, dry_run):
     """Benchmark Google Gemini, OpenRouter, and Groq Cloud frontier vision models on identical inputs."""
     model_list = [m.strip() for m in models.split(",") if m.strip()]
-    summary = compare_models(manifest_path=manifest, models=model_list, comparison_path=output, dry_run=dry_run)
+    summary = compare_models(
+        manifest_path=manifest,
+        models=model_list,
+        comparison_path=output,
+        dry_run=dry_run,
+        timeout_sec=timeout_sec,
+        max_retries=max_retries,
+    )
     click.secho("\n=== Cross-Model Frontier Benchmark Comparison ===", fg="cyan", bold=True)
     for row in summary["models_compared"]:
-        ci = row["overall_ci_95_pct"]
+        ci = row["end_to_end_ci_95_pct"]
         click.echo(
-            f"  - [{row['provider']}] {row['model_requested']} (returned: {', '.join(row['models_returned_by_api'])}): "
-            f"{row['overall_accuracy_pct']}% ({row['passed']}, 95% CI [{ci[0]}%, {ci[1]}%]) | {row['avg_latency_ms']} ms"
+            f"  - [{row['provider']}] {row['model_requested']} (returned: {', '.join(row['models_returned_by_api']) or 'None'}): "
+            f"{row['end_to_end_accuracy_pct']}% ({row['passed']}, 95% CI [{ci[0]}%, {ci[1]}%]) "
+            f"| Mistakes: {row['model_mistakes']} | API Errors: {row['api_failures']}"
         )
     click.secho(f"\n[OK] Comparison matrix saved to '{output}'.", fg="green")
 
@@ -167,8 +228,9 @@ def compare(manifest, models, output, dry_run):
 @click.option("--dry-run", is_flag=True, help="Use offline simulator instead of live API.")
 @click.pass_context
 def run_all(ctx, count, difficulty, model, provider, dry_run):
-    """End-to-end pipeline: Generate tasks + Evaluate AI + Save report."""
+    """End-to-end pipeline: Generate tasks + Validate visually + Evaluate AI + Save report."""
     ctx.invoke(generate, count=count, difficulty=difficulty)
+    ctx.invoke(validate_cmd)
     ctx.invoke(evaluate, model=model, provider=provider, dry_run=dry_run)
 
 
