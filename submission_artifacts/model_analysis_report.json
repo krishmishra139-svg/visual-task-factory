@@ -1,0 +1,224 @@
+{
+  "model_evaluated": "simulated-vision-baseline",
+  "provider": "simulated",
+  "total_tasks": 500,
+  "overall_accuracy_pct": 75.4,
+  "overall_ci_95_pct": [
+    71.44,
+    78.97
+  ],
+  "task_domain_findings": {
+    "best_performing_domain": {
+      "task_type": "bar_chart",
+      "accuracy_pct": 82.74,
+      "ci_95_pct": [
+        76.31,
+        87.7
+      ]
+    },
+    "highest_error_domain": {
+      "task_type": "shape_counting",
+      "accuracy_pct": 68.67,
+      "ci_95_pct": [
+        61.26,
+        75.24
+      ]
+    },
+    "all_domains": {
+      "bar_chart": {
+        "total": 168,
+        "answered": 168,
+        "api_errors": 0,
+        "passed": 139,
+        "answered_accuracy_pct": 82.74,
+        "answered_ci_95_pct": [
+          76.31,
+          87.7
+        ],
+        "accuracy_pct": 82.74,
+        "ci_95_pct": [
+          76.31,
+          87.7
+        ]
+      },
+      "shape_counting": {
+        "total": 166,
+        "answered": 166,
+        "api_errors": 0,
+        "passed": 114,
+        "answered_accuracy_pct": 68.67,
+        "answered_ci_95_pct": [
+          61.26,
+          75.24
+        ],
+        "accuracy_pct": 68.67,
+        "ci_95_pct": [
+          61.26,
+          75.24
+        ]
+      },
+      "table_lookup": {
+        "total": 166,
+        "answered": 166,
+        "api_errors": 0,
+        "passed": 124,
+        "answered_accuracy_pct": 74.7,
+        "answered_ci_95_pct": [
+          67.58,
+          80.7
+        ],
+        "accuracy_pct": 74.7,
+        "ci_95_pct": [
+          67.58,
+          80.7
+        ]
+      }
+    }
+  },
+  "difficulty_impact": {
+    "easy_accuracy_pct": 91.0,
+    "medium_accuracy_pct": 76.0,
+    "hard_accuracy_pct": 68.8,
+    "accuracy_drop_easy_to_hard_pct": 22.2,
+    "monotonic_degradation_observed": true,
+    "by_difficulty": {
+      "easy": {
+        "total": 100,
+        "answered": 100,
+        "api_errors": 0,
+        "passed": 91,
+        "answered_accuracy_pct": 91.0,
+        "answered_ci_95_pct": [
+          83.77,
+          95.19
+        ],
+        "accuracy_pct": 91.0,
+        "ci_95_pct": [
+          83.77,
+          95.19
+        ]
+      },
+      "medium": {
+        "total": 150,
+        "answered": 150,
+        "api_errors": 0,
+        "passed": 114,
+        "answered_accuracy_pct": 76.0,
+        "answered_ci_95_pct": [
+          68.57,
+          82.13
+        ],
+        "accuracy_pct": 76.0,
+        "ci_95_pct": [
+          68.57,
+          82.13
+        ]
+      },
+      "hard": {
+        "total": 250,
+        "answered": 250,
+        "api_errors": 0,
+        "passed": 172,
+        "answered_accuracy_pct": 68.8,
+        "answered_ci_95_pct": [
+          62.81,
+          74.22
+        ],
+        "accuracy_pct": 68.8,
+        "ci_95_pct": [
+          62.81,
+          74.22
+        ]
+      }
+    }
+  },
+  "visual_confusion_and_occlusion_effects": {
+    "distinct_color_shapes_accuracy_pct": 70.11,
+    "similar_color_distractor_accuracy_pct": 67.09,
+    "similar_color_confusion_drop_pct": 3.02,
+    "unoccluded_shapes_accuracy_pct": 82.93,
+    "occluded_shapes_accuracy_pct": 64.0,
+    "occlusion_accuracy_drop_pct": 18.93,
+    "high_clutter_15plus_objects_accuracy_pct": 64.95
+  },
+  "representative_failure_examples": [
+    {
+      "task_id": "task_0021_easy",
+      "task_type": "table_lookup",
+      "difficulty": "easy",
+      "image_path": "generated_tasks/task_0021_easy_table.png",
+      "question": "What is the Price value for SKU-350? Answer with only an integer.",
+      "ground_truth": "24",
+      "model_raw_output": "{\"answer\": \"25\"}",
+      "model_normalized": "25",
+      "outcome_group": "model_mistake",
+      "failure_category": "Wrong answer value",
+      "visual_complexity_context": "Rows: 4; Target: SKU-350 -> Price"
+    },
+    {
+      "task_id": "task_0029_easy",
+      "task_type": "shape_counting",
+      "difficulty": "easy",
+      "image_path": "generated_tasks/task_0029_easy_shapes.png",
+      "question": "How many yellow triangles are visible in the image? Answer with only an integer.",
+      "ground_truth": "1",
+      "model_raw_output": "{\"answer\": \"2\"}",
+      "model_normalized": "2",
+      "outcome_group": "model_mistake",
+      "failure_category": "Wrong answer value",
+      "visual_complexity_context": "Condition: Level 1 - Clear objects (non-overlapping); Objects rendered: 9; Max occlusion: 0.0%; Similar-color distractors: False"
+    },
+    {
+      "task_id": "task_0042_easy",
+      "task_type": "table_lookup",
+      "difficulty": "easy",
+      "image_path": "generated_tasks/task_0042_easy_table.png",
+      "question": "What is the Units value for SKU-432? Answer with only an integer.",
+      "ground_truth": "19",
+      "model_raw_output": "{\"answer\": \"17\"}",
+      "model_normalized": "17",
+      "outcome_group": "model_mistake",
+      "failure_category": "Wrong answer value",
+      "visual_complexity_context": "Rows: 4; Target: SKU-432 -> Units"
+    },
+    {
+      "task_id": "task_0044_easy",
+      "task_type": "shape_counting",
+      "difficulty": "easy",
+      "image_path": "generated_tasks/task_0044_easy_shapes.png",
+      "question": "How many yellow circles are visible in the image? Answer with only an integer.",
+      "ground_truth": "3",
+      "model_raw_output": "{\"answer\": \"4\"}",
+      "model_normalized": "4",
+      "outcome_group": "model_mistake",
+      "failure_category": "Wrong answer value",
+      "visual_complexity_context": "Condition: Level 1 - Clear objects (non-overlapping); Objects rendered: 9; Max occlusion: 0.0%; Similar-color distractors: False"
+    },
+    {
+      "task_id": "task_0104_medium",
+      "task_type": "bar_chart",
+      "difficulty": "medium",
+      "image_path": "generated_tasks/task_0104_medium_bar.png",
+      "question": "Which category has the highest bar value? Answer with only the category name.",
+      "ground_truth": "Beta",
+      "model_raw_output": "{\"answer\": \"Alpha\"}",
+      "model_normalized": "alpha",
+      "outcome_group": "model_mistake",
+      "failure_category": "Wrong answer value",
+      "visual_complexity_context": "Values: [44, 80, 92, 60, 36, 20]; Labels: ['Kappa', 'Alpha', 'Beta', 'Theta', 'Epsilon', 'Zeta']"
+    },
+    {
+      "task_id": "task_0128_medium",
+      "task_type": "bar_chart",
+      "difficulty": "medium",
+      "image_path": "generated_tasks/task_0128_medium_bar.png",
+      "question": "Which category has the highest bar value? Answer with only the category name.",
+      "ground_truth": "Iota",
+      "model_raw_output": "{\"answer\": \"Theta\"}",
+      "model_normalized": "theta",
+      "outcome_group": "model_mistake",
+      "failure_category": "Wrong answer value",
+      "visual_complexity_context": "Values: [24, 80, 64, 68, 76, 28]; Labels: ['Delta', 'Iota', 'Alpha', 'Theta', 'Eta', 'Beta']"
+    }
+  ]
+}

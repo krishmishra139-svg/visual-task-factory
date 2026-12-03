@@ -1,0 +1,9 @@
+{
+  "manifest_inspected": "generated_tasks/manifest.json",
+  "total_tasks": 500,
+  "accepted_tasks": 500,
+  "rejected_tasks": 0,
+  "pass_rate_pct": 100.0,
+  "rejection_reason_summary": {},
+  "rejected_task_details": []
+}

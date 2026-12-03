@@ -1,0 +1,26 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261204023123
+Username: KRISHNA\krish
+RunAs User: KRISHNA\krish
+Configuration Name: 
+Machine: KRISHNA (Microsoft Windows NT 10.0.26300.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -File .\reproduce.ps1
+Process ID: 2116
+PSVersion: 5.1.26100.10068
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.10068
+BuildVersion: 10.0.26100.10068
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Transcript started, output file is submission_artifacts\end_to_end_demo_transcript.txt
+=== Visual Task Factory: Full Reproducible Pipeline ===
+
+
+**********************
+Windows PowerShell transcript end
+End time: 20261204025652
+**********************

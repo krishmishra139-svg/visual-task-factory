@@ -1,10 +1,16 @@
-FROM python:3.12-slim
+FROM python:3.11-slim
 
 WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
+
+# Run full unit, visual validation & mutation test suite during image build
 RUN pytest -v
 
-CMD ["python", "cli.py", "run-all", "--count", "9", "--difficulty", "hard", "--dry-run"]
+# Default container command executes the complete reproducible pipeline
+CMD ["python", "cli.py", "reproduce"]

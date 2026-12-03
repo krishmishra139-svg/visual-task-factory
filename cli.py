@@ -2,6 +2,7 @@ import click
 from generator import generate_dataset, generate_stratified_dataset
 from evaluator import evaluate_dataset, evaluate_multiseed, compare_models
 from validator import validate_dataset, run_mutation_suite
+from analyzer import analyze_evaluation_report
 
 
 @click.group()
@@ -178,6 +179,20 @@ def eval_multiseed_cmd(seeds, easy, medium, hard, output_dir, report, model, liv
         f"Mean Accuracy: {summary['mean_accuracy_pct']}% ± {summary['std_dev_across_seeds_pct']}% SD "
         f"| Pooled 95% CI: [{ci[0]}%, {ci[1]}%]"
     )
+    click.echo("\nPooled Accuracy by Task Type:")
+    for t_type, st in summary["by_task_type"].items():
+        t_ci = st["pooled_ci_95_pct"]
+        click.echo(
+            f"  - {t_type} (n={st['total_tasks']}): {st['mean_accuracy_pct']}% ± {st['std_dev_pct']}% "
+            f"| 95% CI: [{t_ci[0]}%, {t_ci[1]}%]"
+        )
+    click.echo("\nPooled Accuracy by Difficulty:")
+    for diff, st in summary["by_difficulty"].items():
+        d_ci = st["pooled_ci_95_pct"]
+        click.echo(
+            f"  - {diff} (n={st['total_tasks']}): {st['mean_accuracy_pct']}% ± {st['std_dev_pct']}% "
+            f"| 95% CI: [{d_ci[0]}%, {d_ci[1]}%]"
+        )
     click.secho(f"\n[OK] Multi-seed statistical report saved to '{report}'.", fg="green")
 
 
@@ -213,6 +228,99 @@ def compare(manifest, models, output, timeout_sec, max_retries, dry_run):
             f"| Mistakes: {row['model_mistakes']} | API Errors: {row['api_failures']}"
         )
     click.secho(f"\n[OK] Comparison matrix saved to '{output}'.", fg="green")
+
+
+@cli.command("analyze")
+@click.option("--report", default="submission_artifacts/benchmark_500_report.json", show_default=True)
+@click.option("--manifest", default="generated_tasks/manifest.json", show_default=True)
+@click.option("--output-json", default="submission_artifacts/model_analysis_report.json", show_default=True)
+@click.option("--output-md", default="submission_artifacts/MODEL_ANALYSIS.md", show_default=True)
+def analyze_cmd(report, manifest, output_json, output_md):
+    """Generate deep behavioral analysis (best/worst tasks, difficulty drop, occlusion/color confusion & failure cases)."""
+    summary = analyze_evaluation_report(
+        report_path=report, manifest_path=manifest, output_json_path=output_json, output_md_path=output_md
+    )
+    dom = summary["task_domain_findings"]
+    diff = summary["difficulty_impact"]
+    vis = summary["visual_confusion_and_occlusion_effects"]
+
+    click.secho("\n=== Behavioral Model Analysis ===", fg="cyan", bold=True)
+    click.echo(f"Best Task Domain:   {dom['best_performing_domain']['task_type']} ({dom['best_performing_domain']['accuracy_pct']}%)")
+    click.echo(f"Worst Task Domain:  {dom['highest_error_domain']['task_type']} ({dom['highest_error_domain']['accuracy_pct']}%)")
+    click.echo(f"Difficulty Impact:  Easy {diff['easy_accuracy_pct']}% -> Medium {diff['medium_accuracy_pct']}% -> Hard {diff['hard_accuracy_pct']}%")
+    click.echo(f"Color Confusion:    Distinct {vis['distinct_color_shapes_accuracy_pct']}% vs. Similar Colors {vis['similar_color_distractor_accuracy_pct']}%")
+    click.echo(f"Occlusion Impact:   Unoccluded {vis['unoccluded_shapes_accuracy_pct']}% vs. Occluded {vis['occluded_shapes_accuracy_pct']}%")
+    click.secho(f"[OK] Saved JSON analysis to '{output_json}' and Markdown report to '{output_md}'.", fg="green")
+
+
+@cli.command("reproduce")
+@click.option("--live", is_flag=True, help="Run live API evaluation on live_multi_model/manifest.json if keys are set.")
+@click.pass_context
+def reproduce_cmd(ctx, live):
+    """
+    One-command end-to-end reproducibility pipeline for judges:
+      1. Generate stratified tasks & ground-truth questions
+      2. Independently validate reference answers & PNG pixels
+      3. Run mutation testing suite (100% mutant kill verification)
+      4. Evaluate models & run 600-task multi-seed confidence-interval benchmark
+      5. Generate final behavioral model analysis report
+    """
+    click.secho("\n[Step 1/5] Generating 500-task stratified visual benchmark...", fg="cyan", bold=True)
+    ctx.invoke(generate_benchmark, easy=100, medium=150, hard=250, output_dir="generated_tasks", seed=42)
+
+    click.secho("\n[Step 2/5] Running independent post-render visual validation...", fg="cyan", bold=True)
+    ctx.invoke(
+        validate_cmd,
+        manifest="generated_tasks/manifest.json",
+        report="submission_artifacts/independent_visual_validation_report.json",
+        clean_manifest="generated_tasks/verified_manifest.json",
+    )
+
+    click.secho("\n[Step 3/5] Running mutation testing suite...", fg="cyan", bold=True)
+    ctx.invoke(mutation_test_cmd, report="submission_artifacts/mutation_testing_report.json")
+
+    click.secho("\n[Step 4/5] Evaluating models & 600-task multi-seed statistical benchmark...", fg="cyan", bold=True)
+    ctx.invoke(
+        evaluate,
+        manifest="generated_tasks/verified_manifest.json",
+        report="submission_artifacts/benchmark_500_report.json",
+        model="simulated-vision-baseline",
+        provider="auto",
+        timeout_sec=30.0,
+        max_retries=3,
+        dry_run=True,
+    )
+    ctx.invoke(
+        eval_multiseed_cmd,
+        seeds="42,101,202",
+        easy=50,
+        medium=60,
+        hard=90,
+        output_dir="multiseed_benchmark",
+        report="submission_artifacts/multiseed_statistical_report.json",
+        model="simulated-vision-baseline",
+        live=False,
+    )
+    if live:
+        ctx.invoke(
+            compare,
+            manifest="live_multi_model/manifest.json",
+            models="gemini-3.5-flash-lite,openrouter/free,groq/qwen/qwen3.8-27b",
+            output="submission_artifacts/live_cross_family_comparison.json",
+            timeout_sec=30.0,
+            max_retries=3,
+            dry_run=False,
+        )
+
+    click.secho("\n[Step 5/5] Generating deep behavioral model analysis & failure report...", fg="cyan", bold=True)
+    ctx.invoke(
+        analyze_cmd,
+        report="submission_artifacts/benchmark_500_report.json",
+        manifest="generated_tasks/verified_manifest.json",
+        output_json="submission_artifacts/model_analysis_report.json",
+        output_md="submission_artifacts/MODEL_ANALYSIS.md",
+    )
+    click.secho("\n[DONE] Complete reproducible pipeline finished. All artifacts saved in 'submission_artifacts/'.", fg="green", bold=True)
 
 
 @cli.command("run-all")
