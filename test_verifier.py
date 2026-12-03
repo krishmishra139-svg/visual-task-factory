@@ -3,7 +3,14 @@ from pathlib import Path
 import pytest
 from PIL import Image, UnidentifiedImageError
 from generator import generate_dataset
-from evaluator import grade_response, evaluate_dataset, query_gemini, query_groq, compare_models
+from evaluator import (
+    grade_response,
+    evaluate_dataset,
+    evaluate_multiseed,
+    query_gemini,
+    query_groq,
+    compare_models,
+)
 
 
 def validate_manifest_schema(manifest_path: Path) -> list[dict]:
@@ -38,18 +45,38 @@ def validate_manifest_schema(manifest_path: Path) -> list[dict]:
 
 
 def test_generator_creates_valid_unambiguous_tasks(tmp_path):
-    """Verifies non-overlapping shapes, tie-free bar charts, and valid manifest schema."""
-    generate_dataset(count=12, difficulty="hard", output_dir=str(tmp_path), seed=101)
-    validated = validate_manifest_schema(tmp_path / "manifest.json")
-    assert len(validated) == 12
+    """Verifies strictly non-overlapping shapes across all difficulties, tie-free bar charts, and valid schema."""
+    for diff in ("easy", "medium", "hard"):
+        out = tmp_path / diff
+        generate_dataset(count=12, difficulty=diff, output_dir=str(out), seed=101)
+        validated = validate_manifest_schema(out / "manifest.json")
+        assert len(validated) == 12
 
-    for t in validated:
-        if t["task_type"] == "bar_chart":
-            vals = t["metadata"]["values"]
-            assert len(vals) == len(set(vals)), "Bar chart values must be strictly unique (no ties)"
-        if t["task_type"] == "shape_counting":
-            assert t["metadata"]["non_overlapping_verified"] is True
-            assert int(t["ground_truth"]) >= 1
+        for t in validated:
+            if t["task_type"] == "bar_chart":
+                vals = t["metadata"]["values"]
+                assert len(vals) == len(set(vals)), "Bar chart values must be strictly unique (no ties)"
+            if t["task_type"] == "shape_counting":
+                assert t["metadata"]["non_overlapping_verified"] is True
+                assert int(t["ground_truth"]) >= 1
+
+
+def test_deterministic_seed_reproducibility(tmp_path):
+    """Verifies identical seeds generate identical tasks and ground truths while distinct seeds diverge."""
+    run_a = tmp_path / "seed42_a"
+    run_b = tmp_path / "seed42_b"
+    run_c = tmp_path / "seed99"
+
+    tasks_a = generate_dataset(count=9, difficulty="hard", output_dir=str(run_a), seed=42)
+    tasks_b = generate_dataset(count=9, difficulty="hard", output_dir=str(run_b), seed=42)
+    tasks_c = generate_dataset(count=9, difficulty="hard", output_dir=str(run_c), seed=99)
+
+    assert [(t["question"], t["ground_truth"]) for t in tasks_a] == [
+        (t["question"], t["ground_truth"]) for t in tasks_b
+    ]
+    assert [(t["question"], t["ground_truth"]) for t in tasks_a] != [
+        (t["question"], t["ground_truth"]) for t in tasks_c
+    ]
 
 
 def test_grader_accepts_valid_formats():
@@ -159,12 +186,20 @@ def test_multi_provider_adapters_receive_identical_inputs(tmp_path, monkeypatch)
     assert gemini_inputs == groq_inputs
 
 
-def test_end_to_end_dry_run_pipeline(tmp_path):
-    """Verifies full end-to-end pipeline execution and report generation."""
-    generate_dataset(count=6, difficulty="hard", output_dir=str(tmp_path), seed=7)
-    manifest = tmp_path / "manifest.json"
-    report_file = tmp_path / "report.json"
-    report = evaluate_dataset(manifest_path=str(manifest), report_path=str(report_file), dry_run=True)
+def test_multiseed_statistical_pipeline(tmp_path):
+    """Verifies multi-seed evaluation computes mean, standard deviation, and 95% confidence intervals."""
+    report_file = tmp_path / "multiseed.json"
+    summary = evaluate_multiseed(
+        seeds=[42, 101],
+        easy_per_seed=3,
+        medium_per_seed=3,
+        hard_per_seed=3,
+        output_dir=str(tmp_path / "runs"),
+        report_path=str(report_file),
+        dry_run=True,
+    )
     assert report_file.exists()
-    assert report["total_tasks"] == 6
-    assert 0.0 <= report["overall_accuracy_pct"] <= 100.0
+    assert summary["total_tasks_evaluated"] == 18
+    assert len(summary["per_seed_runs"]) == 2
+    low, high = summary["pooled_ci_95_pct"]
+    assert 0.0 <= low <= high <= 100.0

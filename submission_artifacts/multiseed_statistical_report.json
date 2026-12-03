@@ -1,0 +1,144 @@
+{
+  "model_evaluated": "simulated-vision-baseline",
+  "mode": "dry_run_statistical_baseline",
+  "seeds": [
+    42,
+    101,
+    202
+  ],
+  "tasks_per_seed": 200,
+  "total_tasks_evaluated": 600,
+  "total_passed": 498,
+  "mean_accuracy_pct": 83.0,
+  "std_dev_across_seeds_pct": 0.0,
+  "pooled_ci_95_pct": [
+    79.79,
+    85.79
+  ],
+  "by_task_type": {
+    "bar_chart": {
+      "total_tasks": 201,
+      "passed_tasks": 171,
+      "mean_accuracy_pct": 85.07,
+      "std_dev_pct": 0.0,
+      "pooled_ci_95_pct": [
+        79.49,
+        89.34
+      ]
+    },
+    "shape_counting": {
+      "total_tasks": 201,
+      "passed_tasks": 174,
+      "mean_accuracy_pct": 86.57,
+      "std_dev_pct": 0.0,
+      "pooled_ci_95_pct": [
+        81.16,
+        90.6
+      ]
+    },
+    "table_lookup": {
+      "total_tasks": 198,
+      "passed_tasks": 153,
+      "mean_accuracy_pct": 77.27,
+      "std_dev_pct": 0.0,
+      "pooled_ci_95_pct": [
+        70.95,
+        82.56
+      ]
+    }
+  },
+  "by_difficulty": {
+    "easy": {
+      "total_tasks": 150,
+      "passed_tasks": 141,
+      "mean_accuracy_pct": 94.0,
+      "std_dev_pct": 0.0,
+      "pooled_ci_95_pct": [
+        88.99,
+        96.81
+      ]
+    },
+    "medium": {
+      "total_tasks": 180,
+      "passed_tasks": 165,
+      "mean_accuracy_pct": 91.67,
+      "std_dev_pct": 0.0,
+      "pooled_ci_95_pct": [
+        86.71,
+        94.89
+      ]
+    },
+    "hard": {
+      "total_tasks": 270,
+      "passed_tasks": 192,
+      "mean_accuracy_pct": 71.11,
+      "std_dev_pct": 0.0,
+      "pooled_ci_95_pct": [
+        65.44,
+        76.19
+      ]
+    }
+  },
+  "per_seed_runs": [
+    {
+      "seed": 42,
+      "total_tasks": 200,
+      "passed_tasks": 166,
+      "overall_accuracy_pct": 83.0,
+      "overall_ci_95_pct": [
+        77.18,
+        87.57
+      ],
+      "by_task_type": {
+        "bar_chart": 85.07,
+        "shape_counting": 86.57,
+        "table_lookup": 77.27
+      },
+      "by_difficulty": {
+        "easy": 94.0,
+        "medium": 91.67,
+        "hard": 71.11
+      }
+    },
+    {
+      "seed": 101,
+      "total_tasks": 200,
+      "passed_tasks": 166,
+      "overall_accuracy_pct": 83.0,
+      "overall_ci_95_pct": [
+        77.18,
+        87.57
+      ],
+      "by_task_type": {
+        "bar_chart": 85.07,
+        "shape_counting": 86.57,
+        "table_lookup": 77.27
+      },
+      "by_difficulty": {
+        "easy": 94.0,
+        "medium": 91.67,
+        "hard": 71.11
+      }
+    },
+    {
+      "seed": 202,
+      "total_tasks": 200,
+      "passed_tasks": 166,
+      "overall_accuracy_pct": 83.0,
+      "overall_ci_95_pct": [
+        77.18,
+        87.57
+      ],
+      "by_task_type": {
+        "bar_chart": 85.07,
+        "shape_counting": 86.57,
+        "table_lookup": 77.27
+      },
+      "by_difficulty": {
+        "easy": 94.0,
+        "medium": 91.67,
+        "hard": 71.11
+      }
+    }
+  ]
+}

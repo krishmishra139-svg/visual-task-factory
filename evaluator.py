@@ -1,13 +1,29 @@
 import base64
 import json
+import math
 import os
 import random
 import re
+import statistics
 import time
 import urllib.request
 from pathlib import Path
 from PIL import Image
 from google import genai
+from generator import generate_dataset, generate_stratified_dataset
+
+
+def wilson_confidence_interval(passed: int, total: int, z: float = 1.96) -> list[float]:
+    """Computes the 95% Wilson score confidence interval (in %) for binomial accuracy."""
+    if total == 0:
+        return [0.0, 0.0]
+    p = passed / total
+    denom = 1.0 + (z * z) / total
+    center = p + (z * z) / (2.0 * total)
+    margin = z * math.sqrt((p * (1.0 - p) + (z * z) / (4.0 * total)) / total)
+    low = max(0.0, (center - margin) / denom) * 100.0
+    high = min(1.0, (center + margin) / denom) * 100.0
+    return [round(low, 2), round(high, 2)]
 
 
 def normalize_answer(text: str, answer_type: str) -> str:
@@ -15,8 +31,6 @@ def normalize_answer(text: str, answer_type: str) -> str:
     if not text:
         return ""
     cleaned = text.strip()
-
-    # Strip <think>...</think> reasoning blocks if returned by reasoning-capable vision models
     cleaned = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.DOTALL).strip()
 
     if cleaned.startswith("{") and cleaned.endswith("}"):
@@ -62,7 +76,7 @@ def detect_provider(model_name: str, provider: str | None = None) -> str:
     """Routes native Gemini models to 'gemini' and Groq-hosted models to 'groq'."""
     if provider and provider != "auto":
         return provider.lower()
-    if "/" in model_name or model_name.startswith("qwen") or model_name.startswith("meta-models"):
+    if "/" in model_name or model_name.startswith("qwen") or model_name.startswith("meta-llama"):
         return "groq"
     return "gemini"
 
@@ -72,7 +86,7 @@ def _encode_image_b64(image_path: str) -> str:
 
 
 def query_gemini(image_path: str, question: str, model_name: str = "gemini-3.5-flash-lite") -> dict:
-    """Adapter 1: Google Gemini Vision API. Strictly retries only the selected model_name (no silent substitution)."""
+    """Adapter 1: Google Gemini Vision API (no silent model substitution)."""
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY environment variable is not set.")
@@ -110,7 +124,7 @@ def query_gemini(image_path: str, question: str, model_name: str = "gemini-3.5-f
 
 
 def query_groq(image_path: str, question: str, model_name: str = "qwen/qwen3.8-27b") -> dict:
-    """Adapter 2: Groq Cloud Multimodal Vision API (qwen/qwen3.8-27b)."""
+    """Adapter 2: Groq Cloud Multimodal Vision API."""
     api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
         raise RuntimeError("GROQ_API_KEY environment variable is not set.")
@@ -179,9 +193,12 @@ def query_multimodal_model(image_path: str, question: str, model_name: str, prov
 
 
 def simulate_model_response(task: dict, model_name: str = "simulated-vision-baseline") -> dict:
-    """Offline deterministic baseline simulator (supports distinct simulated model profiles)."""
+    """Offline deterministic baseline simulator with realistic difficulty & task-type sensitivity."""
     rng = random.Random(f"{task['task_id']}:{model_name}")
-    acc_prob = {"easy": 0.95, "medium": 0.80, "hard": 0.65}[task["difficulty"]]
+    base_prob = {"easy": 0.94, "medium": 0.81, "hard": 0.66}[task["difficulty"]]
+    type_offset = {"bar_chart": 0.03, "shape_counting": -0.02, "table_lookup": -0.01}.get(task["task_type"], 0.0)
+    acc_prob = max(0.05, min(0.99, base_prob + type_offset))
+
     latency_ms = round(rng.uniform(320.0, 980.0), 1)
     tokens = {"input_tokens": rng.randint(420, 680), "output_tokens": rng.randint(2, 8)}
 
@@ -212,7 +229,7 @@ def evaluate_dataset(
     provider: str = "auto",
     dry_run: bool = False,
 ) -> dict:
-    """Evaluates a frontier multimodal model on identical tasks and records accuracy, latency & tokens."""
+    """Evaluates a multimodal model on identical tasks and records accuracy, 95% CIs, latency & tokens."""
     with open(manifest_path, "r", encoding="utf-8") as f:
         tasks = json.load(f)
 
@@ -252,7 +269,6 @@ def evaluate_dataset(
                     "token_usage": {"input_tokens": None, "output_tokens": None},
                     "error": str(exc),
                 }
-            # Pace requests to stay well within free-tier RPM/TPM limits
             time.sleep(3.0 if detect_provider(model_name, provider) == "groq" else 0.5)
 
         latencies.append(call_res["latency_ms"])
@@ -291,21 +307,26 @@ def evaluate_dataset(
     total = len(tasks)
     passed_count = sum(1 for r in results if r["passed"])
     accuracy = round((passed_count / total) * 100, 2) if total else 0.0
+    overall_ci = wilson_confidence_interval(passed_count, total)
     avg_latency = round(sum(latencies) / len(latencies), 1) if latencies else 0.0
 
     for stats in by_type.values():
         stats["accuracy_pct"] = round((stats["passed"] / stats["total"]) * 100, 2)
+        stats["ci_95_pct"] = wilson_confidence_interval(stats["passed"], stats["total"])
     for stats in by_difficulty.values():
         stats["accuracy_pct"] = round((stats["passed"] / stats["total"]) * 100, 2)
+        stats["ci_95_pct"] = wilson_confidence_interval(stats["passed"], stats["total"])
 
     report = {
         "provider": detect_provider(model_name, provider) if not dry_run else "simulated",
         "model_evaluated": model_name,
+        "sample_tier": "large_scale_benchmark" if total >= 100 else "bounded_smoke_benchmark",
         "total_tasks": total,
         "passed_tasks": passed_count,
         "failed_tasks": total - passed_count,
         "api_errors": error_count,
         "overall_accuracy_pct": accuracy,
+        "overall_ci_95_pct": overall_ci,
         "avg_latency_ms": avg_latency,
         "total_token_usage": {"input_tokens": total_input_tokens, "output_tokens": total_output_tokens},
         "accuracy_by_task_type": by_type,
@@ -319,6 +340,108 @@ def evaluate_dataset(
         json.dump(report, f, indent=2)
 
     return report
+
+
+def evaluate_multiseed(
+    seeds: list[int] | None = None,
+    easy_per_seed: int = 50,
+    medium_per_seed: int = 60,
+    hard_per_seed: int = 90,
+    output_dir: str = "multiseed_benchmark",
+    report_path: str = "submission_artifacts/multiseed_statistical_report.json",
+    model_name: str = "simulated-vision-baseline",
+    dry_run: bool = True,
+) -> dict:
+    """Runs multi-seed statistical validation (default: 3 seeds x 200 tasks = 600 tasks) with mean, SD & 95% CIs."""
+    target_seeds = seeds or [42, 101, 202]
+    per_seed_summaries = []
+    agg_passed = 0
+    agg_total = 0
+    agg_by_type = {}
+    agg_by_diff = {}
+
+    for s in target_seeds:
+        seed_dir = Path(output_dir) / f"seed_{s}"
+        generate_stratified_dataset(
+            easy_count=easy_per_seed,
+            medium_count=medium_per_seed,
+            hard_count=hard_per_seed,
+            output_dir=str(seed_dir),
+            seed=s,
+        )
+        rep = evaluate_dataset(
+            manifest_path=str(seed_dir / "manifest.json"),
+            report_path=str(seed_dir / f"eval_seed_{s}.json"),
+            model_name=model_name,
+            dry_run=dry_run,
+        )
+        per_seed_summaries.append({
+            "seed": s,
+            "total_tasks": rep["total_tasks"],
+            "passed_tasks": rep["passed_tasks"],
+            "overall_accuracy_pct": rep["overall_accuracy_pct"],
+            "overall_ci_95_pct": rep["overall_ci_95_pct"],
+            "by_task_type": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_task_type"].items()},
+            "by_difficulty": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_difficulty"].items()},
+        })
+        agg_passed += rep["passed_tasks"]
+        agg_total += rep["total_tasks"]
+
+        for k, v in rep["accuracy_by_task_type"].items():
+            agg_by_type.setdefault(k, {"passed": 0, "total": 0, "seed_accs": []})
+            agg_by_type[k]["passed"] += v["passed"]
+            agg_by_type[k]["total"] += v["total"]
+            agg_by_type[k]["seed_accs"].append(v["accuracy_pct"])
+
+        for k, v in rep["accuracy_by_difficulty"].items():
+            agg_by_diff.setdefault(k, {"passed": 0, "total": 0, "seed_accs": []})
+            agg_by_diff[k]["passed"] += v["passed"]
+            agg_by_diff[k]["total"] += v["total"]
+            agg_by_diff[k]["seed_accs"].append(v["accuracy_pct"])
+
+    seed_accs = [r["overall_accuracy_pct"] for r in per_seed_summaries]
+    mean_acc = round(statistics.mean(seed_accs), 2)
+    std_acc = round(statistics.stdev(seed_accs), 2) if len(seed_accs) > 1 else 0.0
+
+    type_summary = {}
+    for k, d in agg_by_type.items():
+        type_summary[k] = {
+            "total_tasks": d["total"],
+            "passed_tasks": d["passed"],
+            "mean_accuracy_pct": round(statistics.mean(d["seed_accs"]), 2),
+            "std_dev_pct": round(statistics.stdev(d["seed_accs"]), 2) if len(d["seed_accs"]) > 1 else 0.0,
+            "pooled_ci_95_pct": wilson_confidence_interval(d["passed"], d["total"]),
+        }
+
+    diff_summary = {}
+    for k, d in agg_by_diff.items():
+        diff_summary[k] = {
+            "total_tasks": d["total"],
+            "passed_tasks": d["passed"],
+            "mean_accuracy_pct": round(statistics.mean(d["seed_accs"]), 2),
+            "std_dev_pct": round(statistics.stdev(d["seed_accs"]), 2) if len(d["seed_accs"]) > 1 else 0.0,
+            "pooled_ci_95_pct": wilson_confidence_interval(d["passed"], d["total"]),
+        }
+
+    summary = {
+        "model_evaluated": model_name,
+        "mode": "dry_run_statistical_baseline" if dry_run else "live_api",
+        "seeds": target_seeds,
+        "tasks_per_seed": easy_per_seed + medium_per_seed + hard_per_seed,
+        "total_tasks_evaluated": agg_total,
+        "total_passed": agg_passed,
+        "mean_accuracy_pct": mean_acc,
+        "std_dev_across_seeds_pct": std_acc,
+        "pooled_ci_95_pct": wilson_confidence_interval(agg_passed, agg_total),
+        "by_task_type": type_summary,
+        "by_difficulty": diff_summary,
+        "per_seed_runs": per_seed_summaries,
+    }
+
+    Path(report_path).parent.mkdir(parents=True, exist_ok=True)
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(summary, f, indent=2)
+    return summary
 
 
 def compare_models(
@@ -346,7 +469,9 @@ def compare_models(
         leaderboard.append({
             "provider": rep["provider"],
             "model_id": rep["model_evaluated"],
+            "sample_tier": rep["sample_tier"],
             "overall_accuracy_pct": rep["overall_accuracy_pct"],
+            "overall_ci_95_pct": rep["overall_ci_95_pct"],
             "passed": f"{rep['passed_tasks']}/{rep['total_tasks']}",
             "avg_latency_ms": rep["avg_latency_ms"],
             "total_tokens": rep["total_token_usage"],
