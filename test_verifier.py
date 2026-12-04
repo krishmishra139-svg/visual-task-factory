@@ -1,12 +1,13 @@
 import io
 import json
+import random
 import socket
 import urllib.error
 from pathlib import Path
 import pytest
 from PIL import Image
-from generator import generate_dataset
-from validator import validate_single_task
+from generator import generate_dataset, apply_image_stress_perturbation
+from validator import validate_single_task, blind_detect_colored_blobs_from_pixels
 from evaluator import (
     detect_provider,
     parse_strict_json_answer,
@@ -243,8 +244,8 @@ def test_separate_reporting_for_api_failures_format_failures_and_model_mistakes(
 
 def test_retry_and_timeout_handling_on_transient_errors(tmp_path, monkeypatch):
     """Proves transient 429/timeout failures on Groq retry up to max_retries and succeed when upstream recovers."""
-    generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=14)
-    img_path = str(tmp_path / "task_001_bar.png")
+    tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=14)
+    img_path = tasks[0]["image_path"]
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
     monkeypatch.setattr("evaluator.time.sleep", lambda _: None)
 
@@ -307,8 +308,8 @@ def test_provider_detection_matrix(model_name, provider_arg, expected_provider):
 
 def test_dispatcher_routes_every_provider_to_its_own_adapter(tmp_path, monkeypatch):
     """Proves explicit 'gemini' and 'groq' each invoke only their own adapter."""
-    generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=15)
-    img_path = str(tmp_path / "task_001_bar.png")
+    tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=15)
+    img_path = tasks[0]["image_path"]
     called = []
 
     def stub(name):
@@ -338,8 +339,8 @@ def test_dispatcher_routes_every_provider_to_its_own_adapter(tmp_path, monkeypat
 
 def test_api_missing_key_handling(tmp_path, monkeypatch):
     """Verifies clean RuntimeError when GEMINI_API_KEY or GROQ_API_KEY is missing."""
-    generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=11)
-    img_path = str(tmp_path / "task_001_bar.png")
+    tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=11)
+    img_path = tasks[0]["image_path"]
 
     for env_var, fn in [
         ("GEMINI_API_KEY", query_gemini),
@@ -373,3 +374,51 @@ def test_multiseed_statistical_pipeline(tmp_path):
     )
     assert report_file.exists()
     assert summary["total_tasks_evaluated"] == 18
+
+
+def test_blind_image_only_shape_detector_without_stored_geometry(tmp_path):
+    """Proves blind_detect_colored_blobs_from_pixels counts shapes purely from raw PNG pixels."""
+    tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=314)
+    shape_task = next(t for t in tasks if t["task_type"] == "shape_counting")
+    with Image.open(shape_task["image_path"]) as im:
+        blobs = blind_detect_colored_blobs_from_pixels(im, shape_task["metadata"]["target_color"])
+        matched = [b for b in blobs if b["inferred_shape"] == shape_task["metadata"]["target_shape"]]
+        assert len(matched) == int(shape_task["ground_truth"])
+
+
+def test_multiseries_grouped_and_stacked_charts_validated_visually(tmp_path):
+    """Validates grouped multi-series (medium) and stacked cumulative (hard) bar charts."""
+    for diff in ("medium", "hard"):
+        sub = tmp_path / diff
+        tasks = generate_dataset(count=3, difficulty=diff, output_dir=str(sub), seed=515)
+        chart = next(t for t in tasks if t["task_type"] == "bar_chart")
+        verdict = validate_single_task(chart)
+        assert verdict["valid"] is True, f"{diff} multi-series chart failed: {verdict}"
+
+
+def test_skewed_and_monospaced_tables_validated_visually(tmp_path):
+    """Validates merged-banner medium tables and skewed DejaVuSansMono hard tables."""
+    for diff in ("medium", "hard"):
+        sub = tmp_path / diff
+        tasks = generate_dataset(count=3, difficulty=diff, output_dir=str(sub), seed=616)
+        tbl = next(t for t in tasks if t["task_type"] == "table_lookup")
+        verdict = validate_single_task(tbl)
+        assert verdict["valid"] is True, f"{diff} table failed: {verdict}"
+
+
+def test_image_stress_perturbations_blur_compression_resolution_noise(tmp_path):
+    """Tests robustness under JPEG compression, blur, sensor noise, and reduced resolution."""
+    tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=717)
+    tbl = next(t for t in tasks if t["task_type"] == "table_lookup")
+
+    # Mild compression + downscaling remains readable
+    with Image.open(tbl["image_path"]) as im:
+        mild = apply_image_stress_perturbation(im, random.Random(1), compression_quality=88, downscale_factor=0.90)
+        mild.save(tbl["image_path"])
+    assert validate_single_task(tbl)["valid"] is True
+
+    # Severe blur + extreme resolution loss is cleanly rejected as unreadable rather than silently passing
+    with Image.open(tbl["image_path"]) as im:
+        heavy = apply_image_stress_perturbation(im, random.Random(2), blur_radius=4.5, downscale_factor=0.35)
+        heavy.save(tbl["image_path"])
+    assert validate_single_task(tbl)["valid"] is False

@@ -889,14 +889,19 @@ def compare_models(
     dry_run: bool = False,
     timeout_sec: float = 30.0,
     max_retries: int = 3,
-    auto_generate_count: int = 9,
+    auto_generate_count: int = 30,
     verify_registry: bool = True,
 ) -> dict:
-    """Runs identical images and questions across 3+ vision models on Google Gemini & Groq Cloud; omits unverified accuracies."""
+    """Runs 30 stratified multi-difficulty tasks across 3+ vision models on Google Gemini & Groq Cloud."""
     m_path = Path(manifest_path)
     if not m_path.exists():
         m_path.parent.mkdir(parents=True, exist_ok=True)
-        generate_dataset(count=auto_generate_count, difficulty="hard", output_dir=str(m_path.parent), seed=77)
+        e_cnt = max(1, auto_generate_count // 3)
+        m_cnt = max(1, auto_generate_count // 3)
+        h_cnt = max(1, auto_generate_count - e_cnt - m_cnt)
+        generate_stratified_dataset(
+            easy_count=e_cnt, medium_count=m_cnt, hard_count=h_cnt, output_dir=str(m_path.parent), seed=77
+        )
         validate_dataset(manifest_path=str(m_path), report_path=str(m_path.parent / "validation_report.json"))
 
     target_models = models or [
