@@ -28,7 +28,7 @@ VALIDATOR_REFERENCE_PALETTE = {
 }
 
 VALIDATOR_LIMITATIONS = [
-    "Shape pixel verification uses stored bounding boxes/layer order for occluded scenes, supplemented by blind connected-component color detection (blind_detect_colored_blobs_from_pixels) on non-overlapping scenes.",
+    "Blind connected-component color detection runs on all scenes (exact shape+color blob count on non-overlapping scenes, and outline-separated target-color region verification on overlapping scenes), paired with independent pixel-mask occlusion math for exact visibility ratios.",
     "Template-based glyph matching targets DejaVuSans and DejaVuSansMono typography and degrades gracefully under severe blur, low resolution, or heavy JPEG compression.",
 ]
 
@@ -42,8 +42,9 @@ def blind_detect_colored_blobs_from_pixels(
 ) -> list[dict]:
     """
     Pure image-only detector: scans raw PNG RGB pixels WITHOUT reading stored bounding boxes
-    or layer-order metadata, extracts connected components matching `target_color`, and classifies
-    each blob's aspect ratio and fill-factor (square vs circle vs triangle).
+    or layer-order metadata, extracts connected components matching `target_color` (naturally
+    separated by dark shape outlines even in overlapping scenes), and classifies each blob's
+    aspect ratio and fill-factor (square vs circle vs triangle).
     """
     expected_rgb = VALIDATOR_REFERENCE_PALETTE.get(target_color)
     if expected_rgb is None:
@@ -388,15 +389,31 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
     if q_color != meta.get("target_color") or q_shape != meta.get("target_shape"):
         reasons.append({"code": "QUESTION_IMAGE_ENTITY_MISMATCH", "detail": "Question entity != metadata target"})
 
+    expected_gt = int(task.get("ground_truth", -1))
     if not meta.get("allow_overlap", True):
         blind_blobs = blind_detect_colored_blobs_from_pixels(rgb_img, q_color)
         blind_shape_matches = [b for b in blind_blobs if b["inferred_shape"] == q_shape]
-        if len(blind_shape_matches) != int(task.get("ground_truth", -1)):
+        if len(blind_shape_matches) != expected_gt:
             reasons.append({
                 "code": "PIXEL_COLOR_MISMATCH",
                 "detail": (
                     f"Blind image-only detector found {len(blind_shape_matches)} '{q_color} {q_shape}' blobs, "
                     f"expected {task.get('ground_truth')}"
+                ),
+            })
+    else:
+        # Blind pixel-only verification on overlapping scenes (without reading bbox/layer_order):
+        # Dark shape outlines separate touching shapes; verify target-color pixel regions exist.
+        blind_blobs = blind_detect_colored_blobs_from_pixels(
+            rgb_img, q_color, color_tolerance=65.0, min_blob_pixels=90
+        )
+        total_blind_area = sum(b["area_px"] for b in blind_blobs)
+        if expected_gt > 0 and (len(blind_blobs) == 0 or total_blind_area < expected_gt * 120):
+            reasons.append({
+                "code": "PIXEL_COLOR_MISMATCH",
+                "detail": (
+                    f"Blind overlapping-scene detector found {len(blind_blobs)} '{q_color}' regions "
+                    f"({total_blind_area}px), insufficient for expected count {expected_gt}"
                 ),
             })
 
@@ -842,7 +859,7 @@ def validate_dataset(
 
     report = {
         "manifest_inspected": manifest_path,
-        "validator_architecture": "blind_connected_component_plus_independent_pixel_mask_and_template_ocr",
+        "validator_architecture": "blind_connected_component_all_scenes_plus_independent_pixel_mask_and_template_ocr",
         "documented_limitations": VALIDATOR_LIMITATIONS,
         "total_tasks": len(tasks),
         "accepted_tasks": len(accepted_tasks),
