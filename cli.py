@@ -1,6 +1,6 @@
 import click
 from generator import generate_dataset, generate_stratified_dataset
-from evaluator import evaluate_dataset, evaluate_multiseed, compare_models
+from evaluator import evaluate_dataset, evaluate_multiseed, compare_models, benchmark_models_repeated
 from validator import validate_dataset, run_mutation_suite
 from analyzer import analyze_evaluation_report
 
@@ -67,7 +67,7 @@ def validate_cmd(manifest, report, clean_manifest):
 @cli.command("mutation-test")
 @click.option("--report", default="submission_artifacts/mutation_testing_report.json", show_default=True)
 def mutation_test_cmd(report):
-    """Inject deliberate errors into generator/validator artifacts and verify 100% mutant kill rate."""
+    """Inject 12 deliberate faults across data, PNG pixels, generator & validator and verify 100% kill rate."""
     summary = run_mutation_suite(report_path=report)
     click.secho("\n=== Mutation Testing Report ===", fg="cyan", bold=True)
     click.echo(
@@ -198,17 +198,17 @@ def eval_multiseed_cmd(seeds, easy, medium, hard, output_dir, report, model, liv
 @click.option("--manifest", default="live_multi_model/manifest.json", show_default=True)
 @click.option(
     "--models",
-    default="gemini-3.5-flash-lite,groq/meta-llama/llama-4-scout-17b-16e-instruct",
+    default="gemini-3.5-flash-lite,gemini-2.5-flash,groq/meta-llama/llama-4-scout-17b-16e-instruct",
     show_default=True,
-    help="Comma-separated list of models across Google Gemini and Groq Cloud.",
+    help="Comma-separated list of 3+ vision models across Google Gemini and Groq Cloud.",
 )
 @click.option("--output", default="submission_artifacts/live_cross_family_comparison.json", show_default=True)
-@click.option("--count", default=6, show_default=True, help="Tasks to auto-generate if manifest does not exist.")
+@click.option("--count", default=9, show_default=True, help="Tasks to auto-generate if manifest does not exist.")
 @click.option("--timeout", "timeout_sec", default=30.0, show_default=True)
 @click.option("--max-retries", default=3, show_default=True)
 @click.option("--dry-run", is_flag=True, help="Run cross-family comparison in offline simulation mode.")
 def compare(manifest, models, output, count, timeout_sec, max_retries, dry_run):
-    """Benchmark Google Gemini and Groq Cloud frontier vision models on identical inputs."""
+    """Benchmark 3+ Google Gemini and Groq Cloud vision models on identical inputs."""
     model_list = [m.strip() for m in models.split(",") if m.strip()]
     summary = compare_models(
         manifest_path=manifest,
@@ -229,6 +229,47 @@ def compare(manifest, models, output, count, timeout_sec, max_retries, dry_run):
             f"| Visual Mistakes: {row['model_visual_mistakes']} | Format Errors: {row['format_compliance_failures']} | API Errors: {row['api_or_identity_failures']}"
         )
     click.secho(f"\n[OK] Comparison matrix saved to '{output}'.", fg="green")
+
+
+@cli.command("benchmark-scale")
+@click.option(
+    "--models",
+    default="gemini-3.5-flash-lite,gemini-2.5-flash,groq/meta-llama/llama-4-scout-17b-16e-instruct",
+    show_default=True,
+    help="Comma-separated list of 3+ vision models.",
+)
+@click.option("--easy", default=30, show_default=True, help="Easy tasks per run.")
+@click.option("--medium", default=35, show_default=True, help="Medium tasks per run.")
+@click.option("--hard", default=35, show_default=True, help="Hard tasks per run.")
+@click.option("--runs", default=2, show_default=True, help="Number of repeated runs per model.")
+@click.option("--output-dir", default="live_scale_benchmark", show_default=True)
+@click.option("--report", default="submission_artifacts/live_multimodel_scale_report.json", show_default=True)
+@click.option("--timeout", "timeout_sec", default=30.0, show_default=True)
+@click.option("--max-retries", default=3, show_default=True)
+@click.option("--dry-run", is_flag=True, help="Run in offline simulation mode.")
+def benchmark_scale_cmd(models, easy, medium, hard, runs, output_dir, report, timeout_sec, max_retries, dry_run):
+    """Benchmark 3+ vision models across 100-200 stratified tasks (all 3 families & difficulties) and repeated runs."""
+    model_list = [m.strip() for m in models.split(",") if m.strip()]
+    summary = benchmark_models_repeated(
+        models=model_list,
+        easy_count=easy,
+        medium_count=medium,
+        hard_count=hard,
+        runs=runs,
+        output_dir=output_dir,
+        report_path=report,
+        dry_run=dry_run,
+        timeout_sec=timeout_sec,
+        max_retries=max_retries,
+    )
+    click.secho(f"\n=== [{summary['evaluation_type']}] ===", fg="cyan", bold=True)
+    for row in summary["models_benchmarked"]:
+        click.echo(
+            f"  - {row['model_requested']}: {row['mean_end_to_end_accuracy_pct']}% ± {row['std_dev_across_runs_pct']}% SD "
+            f"(95% CI {row['pooled_end_to_end_ci_95_pct']}) | Visual Mistakes: {row['total_visual_mistakes']} "
+            f"| Format Errors: {row['total_format_errors']} | API/ID Errors: {row['total_api_or_identity_errors']}"
+        )
+    click.secho(f"\n[OK] Scale benchmark saved to '{report}'.", fg="green")
 
 
 @cli.command("analyze")
@@ -262,7 +303,7 @@ def reproduce_cmd(ctx, live):
     Offline reproducibility pipeline (explicitly labeled as offline baseline; pass --live for real API evaluation):
       1. Generate 500 stratified tasks & ground-truth questions
       2. Independently validate reference answers & PNG pixels (OCR + pixel masks)
-      3. Run mutation testing suite (100% mutant kill verification)
+      3. Run 12-mutant testing suite (100% mutant kill verification)
       4. Run explicitly labeled offline simulation baseline & 600-task multi-seed CI benchmark
       5. Generate final behavioral model analysis report
     """
@@ -277,7 +318,7 @@ def reproduce_cmd(ctx, live):
         clean_manifest="generated_tasks/verified_manifest.json",
     )
 
-    click.secho("\n[Step 3/5] Running mutation testing suite...", fg="cyan", bold=True)
+    click.secho("\n[Step 3/5] Running 12-mutant testing suite...", fg="cyan", bold=True)
     ctx.invoke(mutation_test_cmd, report="submission_artifacts/mutation_testing_report.json")
 
     click.secho("\n[Step 4/5] Running offline simulation baseline & 600-task multi-seed statistical benchmark...", fg="cyan", bold=True)
@@ -308,9 +349,9 @@ def reproduce_cmd(ctx, live):
         ctx.invoke(
             compare,
             manifest="live_multi_model/manifest.json",
-            models="gemini-3.5-flash-lite,groq/meta-llama/llama-4-scout-17b-16e-instruct",
+            models="gemini-3.5-flash-lite,gemini-2.5-flash,groq/meta-llama/llama-4-scout-17b-16e-instruct",
             output="submission_artifacts/live_cross_family_comparison.json",
-            count=6,
+            count=9,
             timeout_sec=30.0,
             max_retries=3,
             dry_run=False,

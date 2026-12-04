@@ -1,9 +1,73 @@
 {
   "manifest_inspected": "generated_tasks/manifest.json",
   "total_tasks": 500,
-  "accepted_tasks": 500,
-  "rejected_tasks": 0,
-  "pass_rate_pct": 100.0,
-  "rejection_reason_summary": {},
-  "rejected_task_details": []
+  "accepted_tasks": 496,
+  "rejected_tasks": 4,
+  "pass_rate_pct": 99.2,
+  "rejection_reason_summary": {
+    "TABLE_OCR_CELL_MISMATCH": 4,
+    "QUESTION_IMAGE_ENTITY_MISMATCH": 1
+  },
+  "rejected_task_details": [
+    {
+      "task_id": "task_0316_hard",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "valid": false,
+      "manifest_ground_truth": "405",
+      "recomputed_ground_truth": "405",
+      "rejection_reasons": [
+        {
+          "code": "TABLE_OCR_CELL_MISMATCH",
+          "detail": "Row 5 col 0 rendered 'SKU-885' (conf=0.915), expected 'SKU-855'"
+        }
+      ]
+    },
+    {
+      "task_id": "task_0391_hard",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "valid": false,
+      "manifest_ground_truth": "52",
+      "recomputed_ground_truth": "",
+      "rejection_reasons": [
+        {
+          "code": "TABLE_OCR_CELL_MISMATCH",
+          "detail": "Row 3 col 0 rendered 'SKU-830' (conf=0.9016), expected 'SKU-550'"
+        },
+        {
+          "code": "QUESTION_IMAGE_ENTITY_MISMATCH",
+          "detail": "Requested 'SKU-550' could not be visually verified in rendered table"
+        }
+      ]
+    },
+    {
+      "task_id": "task_0397_hard",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "valid": false,
+      "manifest_ground_truth": "48",
+      "recomputed_ground_truth": "48",
+      "rejection_reasons": [
+        {
+          "code": "TABLE_OCR_CELL_MISMATCH",
+          "detail": "Row 8 col 0 rendered 'SKU-881' (conf=0.915), expected 'SKU-351'"
+        }
+      ]
+    },
+    {
+      "task_id": "task_0451_hard",
+      "task_type": "table_lookup",
+      "difficulty": "hard",
+      "valid": false,
+      "manifest_ground_truth": "61",
+      "recomputed_ground_truth": "61",
+      "rejection_reasons": [
+        {
+          "code": "TABLE_OCR_CELL_MISMATCH",
+          "detail": "Row 2 col 0 rendered 'SKU-654' (conf=0.9112), expected 'SKU-554'"
+        }
+      ]
+    }
+  ]
 }

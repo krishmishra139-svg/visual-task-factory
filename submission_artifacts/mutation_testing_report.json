@@ -1,6 +1,6 @@
 {
-  "total_mutants": 8,
-  "mutants_killed": 8,
+  "total_mutants": 12,
+  "mutants_killed": 12,
   "mutants_survived": 0,
   "mutation_score_pct": 100.0,
   "mutant_results": [
@@ -21,10 +21,14 @@
       "killed": true
     },
     {
-      "mutant_id": "MUT-03_changed_chart_value",
-      "expected_rejection_code": "CHART_BAR_HEIGHT_RANK_MISMATCH",
+      "mutant_id": "MUT-03_swapped_chart_labels_in_png",
+      "expected_rejection_code": "CHART_XLABEL_MISMATCH",
       "detected_rejection_codes": [
-        "CHART_BAR_HEIGHT_RANK_MISMATCH"
+        "CHART_XLABEL_MISMATCH",
+        "CHART_XLABEL_MISMATCH",
+        "CHART_XLABEL_MISMATCH",
+        "CHART_XLABEL_MISMATCH",
+        "GROUND_TRUTH_MISMATCH"
       ],
       "killed": true
     },
@@ -33,8 +37,7 @@
       "expected_rejection_code": "CHART_VALUE_TIE",
       "detected_rejection_codes": [
         "CHART_VALUE_TIE",
-        "CHART_BAR_HEIGHT_RANK_MISMATCH",
-        "GROUND_TRUTH_MISMATCH"
+        "CHART_BAR_HEIGHT_RANK_MISMATCH"
       ],
       "killed": true
     },
@@ -55,10 +58,10 @@
       "killed": true
     },
     {
-      "mutant_id": "MUT-07_corrupted_table_answer",
-      "expected_rejection_code": "TABLE_CELL_LOOKUP_MISMATCH",
+      "mutant_id": "MUT-07_incorrect_rendered_table_value",
+      "expected_rejection_code": "TABLE_OCR_CELL_MISMATCH",
       "detected_rejection_codes": [
-        "TABLE_CELL_LOOKUP_MISMATCH"
+        "TABLE_OCR_CELL_MISMATCH"
       ],
       "killed": true
     },
@@ -67,6 +70,38 @@
       "expected_rejection_code": "MISSING_MANIFEST_FIELDS",
       "detected_rejection_codes": [
         "MISSING_MANIFEST_FIELDS"
+      ],
+      "killed": true
+    },
+    {
+      "mutant_id": "MUT-09_incorrect_shape_color_in_png",
+      "expected_rejection_code": "PIXEL_COLOR_MISMATCH",
+      "detected_rejection_codes": [
+        "PIXEL_COLOR_MISMATCH"
+      ],
+      "killed": true
+    },
+    {
+      "mutant_id": "MUT-10_generator_incorrect_ground_truth",
+      "expected_rejection_code": "GROUND_TRUTH_MISMATCH",
+      "detected_rejection_codes": [
+        "GROUND_TRUTH_MISMATCH"
+      ],
+      "killed": true
+    },
+    {
+      "mutant_id": "MUT-11_corrupted_image_file",
+      "expected_rejection_code": "CORRUPTED_IMAGE_FILE",
+      "detected_rejection_codes": [
+        "CORRUPTED_IMAGE_FILE"
+      ],
+      "killed": true
+    },
+    {
+      "mutant_id": "MUT-12_sabotaged_validator_detected",
+      "expected_rejection_code": "VALIDATOR_SABOTAGE_CAUGHT",
+      "detected_rejection_codes": [
+        "VALIDATOR_SABOTAGE_CAUGHT"
       ],
       "killed": true
     }

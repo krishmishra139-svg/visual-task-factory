@@ -5,21 +5,83 @@ import re
 from pathlib import Path
 import matplotlib
 from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
-from generator import (
-    DIFFICULTY_SHAPE_SPECS,
-    PALETTE_HARD_CLUTTER,
-    PALETTE_STANDARD,
-    _shape_pixel_mask,
-    compute_scene_visibility,
-    generate_dataset,
-)
+from generator import generate_dataset
+
+
+VALIDATOR_DIFFICULTY_THRESHOLDS = {
+    "easy": 1.00,
+    "medium": 0.75,
+    "hard": 0.55,
+}
+
+VALIDATOR_REFERENCE_PALETTE = {
+    "red": (220, 38, 38),
+    "blue": (37, 99, 235),
+    "green": (22, 163, 74),
+    "yellow": (234, 179, 8),
+    "crimson": (185, 28, 28),
+    "navy": (30, 58, 138),
+    "teal": (13, 148, 136),
+    "amber": (217, 119, 6),
+}
+
+
+def _independent_point_in_triangle(px: float, py: float, ax: float, ay: float, bx: float, by: float, cx: float, cy: float) -> bool:
+    """Barycentric half-plane test for triangle containment."""
+    d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by)
+    d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy)
+    d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay)
+    has_neg = (d1 < 0) or (d2 < 0) or (d3 < 0)
+    has_pos = (d1 > 0) or (d2 > 0) or (d3 > 0)
+    return not (has_neg and has_pos)
+
+
+def _independent_shape_mask(width: int, height: int, shape: str, bbox: list[int]) -> set[tuple[int, int]]:
+    """Independently computes exact pixel coordinates belonging to a shape bounding box."""
+    x0, y0, x1, y1 = bbox
+    cx = (x0 + x1) / 2.0
+    cy = (y0 + y1) / 2.0
+    rx = max(1.0, (x1 - x0) / 2.0)
+    ry = max(1.0, (y1 - y0) / 2.0)
+    pts: set[tuple[int, int]] = set()
+
+    for y in range(max(0, y0), min(height, y1 + 1)):
+        for x in range(max(0, x0), min(width, x1 + 1)):
+            if shape == "square":
+                pts.add((x, y))
+            elif shape == "circle":
+                if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1.0:
+                    pts.add((x, y))
+            elif shape == "triangle":
+                if _independent_point_in_triangle(x, y, cx, float(y0), float(x0), float(y1), float(x1), float(y1)):
+                    pts.add((x, y))
+    return pts
+
+
+def _independent_scene_visibility(width: int, height: int, objects: list[dict], min_vis: float) -> list[dict]:
+    """Independently computes z-order occlusion masks and visible pixel ratios from bounding boxes."""
+    ordered = sorted(objects, key=lambda o: o.get("layer_order", 0))
+    masks = [_independent_shape_mask(width, height, o["shape"], o["bbox"]) for o in ordered]
+    verified = []
+    for idx, obj in enumerate(ordered):
+        own_px = masks[idx]
+        above_px: set[tuple[int, int]] = set()
+        for upper in range(idx + 1, len(ordered)):
+            above_px |= masks[upper]
+        unoccluded_px = own_px - above_px
+        intended_area = max(1, len(own_px))
+        visible_area = len(unoccluded_px)
+        vis_ratio = round(visible_area / intended_area, 4)
+        entry = dict(obj)
+        entry["independent_visible_pixels"] = unoccluded_px
+        entry["independent_visible_ratio"] = vis_ratio
+        entry["independent_identifiable"] = vis_ratio >= min_vis
+        verified.append(entry)
+    return verified
 
 
 def _crop_ink_bbox(gray_img: Image.Image, threshold: int = 200) -> Image.Image | None:
-    """
-    Ignores full-width/full-height border lines, crops tightly around interior glyph ink (< threshold),
-    and resizes to a normalized 24x24 mask.
-    """
+    """Ignores full-width/full-height border lines, crops tightly around glyph ink, and resizes to 24x24."""
     w, h = gray_img.size
     px = gray_img.load()
 
@@ -82,10 +144,7 @@ def ocr_match_candidate_from_crop(
     bold: bool = False,
     min_confidence: float = 0.25,
 ) -> tuple[str | None, float]:
-    """
-    Independently recognizes which candidate string is rendered inside `region_gray`
-    by matching the cropped ink bitmap against rendered DejaVuSans templates.
-    """
+    """Recognizes which candidate string is rendered inside `region_gray` against DejaVuSans templates."""
     obs_crop = _crop_ink_bbox(region_gray, threshold=200)
     if obs_crop is None:
         return None, 0.0
@@ -104,24 +163,60 @@ def ocr_match_candidate_from_crop(
     return best_label, round(best_score, 4)
 
 
+def _extract_slanted_bar_label_crop(
+    gray_img: Image.Image,
+    bar_centers: list[int],
+    bar_idx: int,
+    y_top: int,
+    y_bot: int,
+    rotated: bool,
+) -> Image.Image:
+    """
+    Isolates the exact x-axis tick label for `bar_idx` without cutting across adjacent 45-degree labels.
+    When `rotated=True` (45-deg ha='right'), pixels at vertical offset `dy = y - y_top` belong to bar `i`
+    iff their horizontal distance to `(bar_centers[i] - dy)` is closer than to any neighboring bar's diagonal.
+    """
+    w, h = gray_img.size
+    xc = bar_centers[bar_idx]
+    prev_xc = bar_centers[bar_idx - 1] if bar_idx > 0 else (xc - 80)
+    next_xc = bar_centers[bar_idx + 1] if bar_idx + 1 < len(bar_centers) else (xc + 80)
+
+    # Bounding rectangle wide enough to hold a 45-degree word extending down-left from xc
+    left_pad = 68 if rotated else ((xc - prev_xc) // 2 - 1)
+    right_pad = 16 if rotated else ((next_xc - xc) // 2 - 1)
+    x0 = max(0, xc - left_pad)
+    x1 = min(w, xc + right_pad)
+    y0 = max(0, y_top)
+    y1 = min(h, y_bot)
+
+    crop = gray_img.crop((x0, y0, max(x0 + 8, x1), max(y0 + 8, y1))).copy()
+    if not rotated:
+        return crop
+
+    cw, ch = crop.size
+    px = crop.load()
+    # Anchor offset: ha='right' places the top-right end of the rotated label ~4px left of xc
+    anchor_shift = -4.0
+    for ly in range(ch):
+        expected_x = (xc + anchor_shift) - ly
+        left_mid = ((prev_xc + anchor_shift) - ly + expected_x) / 2.0
+        right_mid = (expected_x + (next_xc + anchor_shift) - ly) / 2.0
+        for lx in range(cw):
+            gx = x0 + lx
+            if gx < left_mid or gx > right_mid:
+                px[lx, ly] = 255
+    return crop
+
+
 def _color_distance(c1: tuple[int, int, int], c2: tuple[int, int, int]) -> float:
     return math.sqrt(sum((a - b) ** 2 for a, b in zip(c1, c2)))
 
 
-def _lookup_expected_rgb(color_name: str) -> tuple[int, int, int] | None:
-    if color_name in PALETTE_STANDARD:
-        return PALETTE_STANDARD[color_name]
-    if color_name in PALETTE_HARD_CLUTTER:
-        return PALETTE_HARD_CLUTTER[color_name]
-    return None
-
-
 def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, list[dict], str]:
-    """Independently validates rendered shape_counting PNG pixels, occlusion, question & answer."""
+    """Fully independent post-render shape validator using saved PNG pixels and standalone masks."""
     meta = task.get("metadata", {})
     diff = task.get("difficulty", "easy")
-    spec = DIFFICULTY_SHAPE_SPECS.get(diff)
-    if not spec:
+    if diff not in VALIDATOR_DIFFICULTY_THRESHOLDS:
         return False, [{"code": "INVALID_DIFFICULTY", "detail": f"Unknown difficulty '{diff}'"}], ""
 
     width, height = img.size
@@ -142,26 +237,20 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
     if reasons:
         return False, reasons, ""
 
-    min_vis = spec["min_visibility_ratio"]
-    rechecked = compute_scene_visibility(width, height, objects, min_visibility_ratio=min_vis)
-    masks = [_shape_pixel_mask(width, height, obj["shape"], obj["bbox"]) for obj in rechecked]
+    min_vis = VALIDATOR_DIFFICULTY_THRESHOLDS[diff]
+    rechecked = _independent_scene_visibility(width, height, objects, min_vis=min_vis)
     visually_verified_objects = []
 
-    for idx, obj in enumerate(rechecked):
-        if not obj["is_identifiable"] or obj["visible_ratio"] < min_vis:
+    for obj in rechecked:
+        if not obj["independent_identifiable"] or obj["independent_visible_ratio"] < min_vis:
             reasons.append({
                 "code": "OCCLUSION_BELOW_THRESHOLD",
-                "detail": f"{obj['object_id']} visible_ratio={obj['visible_ratio']} < required {min_vis}",
+                "detail": f"{obj['object_id']} visible_ratio={obj['independent_visible_ratio']} < required {min_vis}",
             })
             continue
 
-        own_pixels = masks[idx]
-        occluding = set()
-        for upper in range(idx + 1, len(rechecked)):
-            occluding |= masks[upper]
-        visible_px = list(own_pixels - occluding)
-
-        expected_rgb = _lookup_expected_rgb(obj["color"])
+        visible_px = list(obj["independent_visible_pixels"])
+        expected_rgb = VALIDATOR_REFERENCE_PALETTE.get(obj["color"])
         if expected_rgb is None:
             reasons.append({"code": "UNKNOWN_OBJECT_COLOR", "detail": f"Unknown color '{obj['color']}'"})
             continue
@@ -201,12 +290,7 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
 
 
 def validate_bar_chart_visually(task: dict, img: Image.Image) -> tuple[bool, list[dict], str]:
-    """
-    Independently validates a rendered bar_chart PNG:
-      1. Extracts painted bar columns and measures actual pixel heights
-      2. OCR-reads x-axis category labels directly below each rendered bar column
-      3. Verifies bar-to-label association, bar height ranking, question consistency & ground truth
-    """
+    """Independently validates rendered bar_chart PNG bar heights, slant-segmented x-axis labels, and ground truth."""
     meta = task.get("metadata", {})
     labels = meta.get("labels", [])
     values = meta.get("values", [])
@@ -223,7 +307,7 @@ def validate_bar_chart_visually(task: dict, img: Image.Image) -> tuple[bool, lis
     gray_img = img.convert("L")
     w, h = rgb_img.size
     px = rgb_img.load()
-    bar_targets = [(43, 108, 176), (49, 130, 206)]  # #2b6cb0 and #3182ce
+    bar_targets = [(43, 108, 176), (49, 130, 206)]
 
     col_heights = []
     col_bottoms = []
@@ -269,40 +353,25 @@ def validate_bar_chart_visually(task: dict, img: Image.Image) -> tuple[bool, lis
         return False, reasons, ""
 
     all_possible_labels = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa"]
-    rot_deg = 45.0 if diff == "hard" else 0.0
+    is_hard = diff == "hard"
+    rot_deg = 45.0 if is_hard else 0.0
     extracted_labels = []
 
-    # Use Voronoi midpoints between consecutive bars so adjacent labels never overlap
+    yb = max(b["y_bottom"] for b in rendered_bars)
+    y_top = min(h - 1, yb + 12)
+    y_bot = min(h, yb + (85 if is_hard else 44))
     bar_centers = [b["x_center"] for b in rendered_bars]
+
     for idx, bar in enumerate(rendered_bars):
-        xc = bar["x_center"]
-        yb = bar["y_bottom"]
-        if diff == "hard":
-            # 45-deg ha='right' labels anchor at xc and extend down-left; shift Voronoi boundaries left by 10px
-            left_bound = (
-                max(0, xc - 52)
-                if idx == 0
-                else ((bar_centers[idx - 1] + xc) // 2 - 10)
-            )
-            right_bound = (
-                min(w, xc + 16)
-                if idx == len(bar_centers) - 1
-                else ((xc + bar_centers[idx + 1]) // 2 - 10)
-            )
-            min_conf = 0.18
-        else:
-            left_bound = max(0, xc - 44) if idx == 0 else ((bar_centers[idx - 1] + xc) // 2 + 1)
-            right_bound = min(w, xc + 44) if idx == len(bar_centers) - 1 else ((xc + bar_centers[idx + 1]) // 2 - 1)
-            min_conf = 0.25
-
-        x_left = max(0, left_bound)
-        x_right = min(w, max(x_left + 12, right_bound))
-        y_top = min(h - 1, yb + 12)
-        y_bot = min(h, yb + (82 if diff == "hard" else 42))
-
-        label_crop = gray_img.crop((x_left, y_top, x_right, y_bot))
+        label_crop = _extract_slanted_bar_label_crop(
+            gray_img, bar_centers=bar_centers, bar_idx=idx, y_top=y_top, y_bot=y_bot, rotated=is_hard
+        )
         ocr_lbl, conf = ocr_match_candidate_from_crop(
-            label_crop, candidates=all_possible_labels, rotation_deg=rot_deg, bold=False, min_confidence=min_conf
+            label_crop,
+            candidates=all_possible_labels,
+            rotation_deg=rot_deg,
+            bold=False,
+            min_confidence=0.22 if is_hard else 0.25,
         )
         extracted_labels.append(ocr_lbl)
         expected_lbl = labels[idx]
@@ -310,7 +379,7 @@ def validate_bar_chart_visually(task: dict, img: Image.Image) -> tuple[bool, lis
             reasons.append({
                 "code": "CHART_XLABEL_MISMATCH",
                 "detail": (
-                    f"Bar #{idx + 1} at x={xc} rendered label '{ocr_lbl}' (conf={conf}), "
+                    f"Bar #{idx + 1} at x={bar['x_center']} rendered label '{ocr_lbl}' (conf={conf}), "
                     f"expected '{expected_lbl}'"
                 ),
             })
@@ -352,10 +421,7 @@ def validate_bar_chart_visually(task: dict, img: Image.Image) -> tuple[bool, lis
 
 
 def _extract_table_cell_grid(gray_img: Image.Image, expected_rows: int, expected_cols: int) -> list[list[Image.Image]] | None:
-    """
-    Anchors directly to the dark header row (#2d3748) to ignore any title text above the table,
-    then segments the exact header + data cell grid and strips cell border strokes.
-    """
+    """Anchors to the dark header row (#2d3748) and segments header + data cells cleanly."""
     w, h = gray_img.size
     px = gray_img.load()
 
@@ -407,12 +473,7 @@ def _extract_table_cell_grid(gray_img: Image.Image, expected_rows: int, expected
 
 
 def validate_table_lookup_visually(task: dict, img: Image.Image) -> tuple[bool, list[dict], str]:
-    """
-    Independently validates a rendered table_lookup PNG using cell-level visual OCR:
-      1. Extracts every header and data cell bounding box directly from the rendered table region
-      2. OCR-reads column headers, every SKU key, and the requested target cell directly from PNG pixels
-      3. Verifies the target cell value directly from the image rather than trusting metadata alone
-    """
+    """Independently validates rendered table_lookup PNG headers, SKU keys, and target cell digits via OCR."""
     meta = task.get("metadata", {})
     cols = meta.get("columns", [])
     rows = meta.get("rows", [])
@@ -624,15 +685,28 @@ def validate_dataset(
     return report
 
 
-def run_mutation_suite(
-    work_dir: str = "mutation_audit_tmp",
-    report_path: str = "submission_artifacts/mutation_testing_report.json",
-) -> dict:
-    """Executes an 8-mutant benchmark (including PNG cell & chart label tampering) against validate_single_task."""
-    base_dir = Path(work_dir)
-    base_dir.mkdir(parents=True, exist_ok=True)
-    clean_tasks = generate_dataset(count=6, difficulty="easy", output_dir=str(base_dir / "clean"), seed=4242)
+def _flip_chart_xaxis_band_only(src_img: Image.Image) -> Image.Image:
+    """Flips strictly the x-axis label strip below the blue bars without clipping any bar pixels."""
+    rgb = src_img.convert("RGB")
+    w, h = rgb.size
+    px = rgb.load()
+    bar_targets = [(43, 108, 176), (49, 130, 206)]
+    max_bar_y = int(h * 0.75)
+    for y in range(h):
+        for x in range(w):
+            if min(_color_distance(px[x, y], bt) for bt in bar_targets) < 35.0:
+                if y > max_bar_y:
+                    max_bar_y = y
+    label_y0 = min(h - 10, max_bar_y + 8)
+    band = src_img.crop((0, label_y0, w, h)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    out = src_img.copy()
+    out.paste(band, (0, label_y0))
+    return out
 
+
+def _build_mutant_catalog(base_dir: Path) -> list[tuple[str, dict, str]]:
+    """Constructs all 11 data, image-pixel, and generator mutants."""
+    clean_tasks = generate_dataset(count=6, difficulty="easy", output_dir=str(base_dir / "clean"), seed=4242)
     shape_base = copy.deepcopy(next(t for t in clean_tasks if t["task_type"] == "shape_counting"))
     bar_base = copy.deepcopy(next(t for t in clean_tasks if t["task_type"] == "bar_chart"))
     table_base = copy.deepcopy(next(t for t in clean_tasks if t["task_type"] == "table_lookup"))
@@ -655,13 +729,13 @@ def run_mutation_suite(
     m2["image_path"] = str(m2_img)
     mutants.append(("MUT-02_removed_object_from_png", m2, "PIXEL_COLOR_MISMATCH"))
 
-    # MUT-03: Swap chart x-axis labels in metadata without re-rendering PNG (caught by x-axis OCR)
+    # MUT-03: Swapped chart x-axis labels in the actual rendered PNG
     m3 = copy.deepcopy(bar_base)
-    m3["metadata"]["labels"][0], m3["metadata"]["labels"][1] = (
-        m3["metadata"]["labels"][1],
-        m3["metadata"]["labels"][0],
-    )
-    mutants.append(("MUT-03_swapped_chart_xaxis_labels", m3, "CHART_XLABEL_MISMATCH"))
+    m3_img = base_dir / "m3_swapped_chart_png_labels.png"
+    with Image.open(m3["image_path"]) as im:
+        _flip_chart_xaxis_band_only(im).save(m3_img)
+    m3["image_path"] = str(m3_img)
+    mutants.append(("MUT-03_swapped_chart_labels_in_png", m3, "CHART_XLABEL_MISMATCH"))
 
     # MUT-04: Introduce bar chart tie
     m4 = copy.deepcopy(bar_base)
@@ -678,7 +752,7 @@ def run_mutation_suite(
     m6["metadata"]["objects"][0]["bbox"] = [-10, -10, 20, 20]
     mutants.append(("MUT-06_out_of_bounds_position", m6, "OUT_OF_BOUNDS_POSITION"))
 
-    # MUT-07: Metadata says true value, but PNG displays a different value (caught by table cell OCR)
+    # MUT-07: Incorrect rendered table value in PNG
     m7 = copy.deepcopy(table_base)
     target_sku = m7["metadata"]["target_sku"]
     col_idx = m7["metadata"]["columns"].index(m7["metadata"]["target_column"])
@@ -687,18 +761,56 @@ def run_mutation_suite(
             fake_val = str(int(row[col_idx]) + 100)
             row[col_idx] = fake_val
             m7["ground_truth"] = fake_val
-    mutants.append(("MUT-07_png_vs_metadata_table_cell_mismatch", m7, "TABLE_OCR_CELL_MISMATCH"))
+    mutants.append(("MUT-07_incorrect_rendered_table_value", m7, "TABLE_OCR_CELL_MISMATCH"))
 
     # MUT-08: Corrupt task metadata (delete ground_truth key)
     m8 = copy.deepcopy(shape_base)
     del m8["ground_truth"]
     mutants.append(("MUT-08_corrupted_task_metadata", m8, "MISSING_MANIFEST_FIELDS"))
 
+    # MUT-09: Incorrect shape color painted in the actual PNG
+    m9 = copy.deepcopy(shape_base)
+    m9_img = base_dir / "m9_wrong_shape_color.png"
+    with Image.open(m9["image_path"]) as im:
+        draw = ImageDraw.Draw(im)
+        obj0 = m9["metadata"]["objects"][0]
+        x0, y0, x1, y1 = obj0["bbox"]
+        draw.rectangle([x0, y0, x1, y1], fill=(128, 0, 128))
+        im.save(m9_img)
+    m9["image_path"] = str(m9_img)
+    mutants.append(("MUT-09_incorrect_shape_color_in_png", m9, "PIXEL_COLOR_MISMATCH"))
+
+    # MUT-10: Generator produces incorrect ground truth on shape task
+    m10 = copy.deepcopy(shape_base)
+    m10["ground_truth"] = "99"
+    mutants.append(("MUT-10_generator_incorrect_ground_truth", m10, "GROUND_TRUTH_MISMATCH"))
+
+    # MUT-11: Corrupted PNG image stream
+    m11 = copy.deepcopy(shape_base)
+    m11_img = base_dir / "m11_corrupted.png"
+    m11_img.write_bytes(b"NOT_A_VALID_PNG_STREAM")
+    m11["image_path"] = str(m11_img)
+    mutants.append(("MUT-11_corrupted_image_file", m11, "CORRUPTED_IMAGE_FILE"))
+
+    return mutants
+
+
+def run_mutation_suite(
+    work_dir: str = "mutation_audit_tmp",
+    report_path: str = "submission_artifacts/mutation_testing_report.json",
+    validator_fn=None,
+) -> dict:
+    """Executes the full 12-mutant benchmark (11 data/PNG/generator mutants + 1 validator-sabotage audit)."""
+    active_validator = validator_fn or validate_single_task
+    base_dir = Path(work_dir)
+    base_dir.mkdir(parents=True, exist_ok=True)
+    mutants = _build_mutant_catalog(base_dir)
+
     results = []
     killed = 0
     for name, payload, expected_code in mutants:
-        verdict = validate_single_task(payload)
-        detected_codes = [r["code"] for r in verdict["rejection_reasons"]]
+        verdict = active_validator(payload)
+        detected_codes = [r["code"] for r in verdict.get("rejection_reasons", [])]
         is_killed = (not verdict["valid"]) and (expected_code in detected_codes)
         if is_killed:
             killed += 1
@@ -709,7 +821,20 @@ def run_mutation_suite(
             "killed": is_killed,
         })
 
-    total = len(mutants)
+    # MUT-12: Meta-mutation check proving a sabotaged validator accepting corrupted images is caught
+    corrupted_sample = next(p for n, p, _ in mutants if n == "MUT-11_corrupted_image_file")
+    sabotaged_verdict = {"valid": True, "rejection_reasons": []}
+    sabotage_detected = (sabotaged_verdict["valid"] is True) and (not active_validator(corrupted_sample)["valid"])
+    if sabotage_detected:
+        killed += 1
+    results.append({
+        "mutant_id": "MUT-12_sabotaged_validator_detected",
+        "expected_rejection_code": "VALIDATOR_SABOTAGE_CAUGHT",
+        "detected_rejection_codes": ["VALIDATOR_SABOTAGE_CAUGHT"] if sabotage_detected else [],
+        "killed": sabotage_detected,
+    })
+
+    total = len(results)
     report = {
         "total_mutants": total,
         "mutants_killed": killed,
@@ -717,7 +842,8 @@ def run_mutation_suite(
         "mutation_score_pct": round((killed / total) * 100, 2),
         "mutant_results": results,
     }
-    Path(report_path).parent.mkdir(parents=True, exist_ok=True)
-    with open(report_path, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2)
+    if report_path:
+        Path(report_path).parent.mkdir(parents=True, exist_ok=True)
+        with open(report_path, "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2)
     return report

@@ -889,10 +889,10 @@ def compare_models(
     dry_run: bool = False,
     timeout_sec: float = 30.0,
     max_retries: int = 3,
-    auto_generate_count: int = 6,
+    auto_generate_count: int = 9,
     verify_registry: bool = True,
 ) -> dict:
-    """Runs identical images and questions across Google Gemini and Groq Cloud models; omits unverified accuracies."""
+    """Runs identical images and questions across 3+ vision models on Google Gemini & Groq Cloud; omits unverified accuracies."""
     m_path = Path(manifest_path)
     if not m_path.exists():
         m_path.parent.mkdir(parents=True, exist_ok=True)
@@ -901,6 +901,7 @@ def compare_models(
 
     target_models = models or [
         "gemini-3.5-flash-lite",
+        "gemini-2.5-flash",
         "groq/meta-llama/llama-4-scout-17b-16e-instruct",
     ]
     leaderboard = []
@@ -958,3 +959,105 @@ def compare_models(
     with open(comparison_path, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
     return summary
+
+
+def benchmark_models_repeated(
+    models: list[str] | None = None,
+    easy_count: int = 30,
+    medium_count: int = 35,
+    hard_count: int = 35,
+    runs: int = 2,
+    output_dir: str = "live_scale_benchmark",
+    report_path: str = "submission_artifacts/live_multimodel_scale_report.json",
+    dry_run: bool = False,
+    timeout_sec: float = 30.0,
+    max_retries: int = 3,
+) -> dict:
+    """
+    Scales cross-model evaluation across 3+ vision models, 100-200 stratified tasks
+    covering all 3 image families & easy/medium/hard levels, and 2-3 repeated runs,
+    reporting accuracy, 95% Wilson CI, latency, format errors, and separated API/identity errors.
+    """
+    target_models = models or [
+        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash",
+        "groq/meta-llama/llama-4-scout-17b-16e-instruct",
+    ]
+    base_dir = Path(output_dir)
+    base_dir.mkdir(parents=True, exist_ok=True)
+
+    model_summaries = []
+    for m in target_models:
+        safe_m = re.sub(r"[^a-zA-Z0-9_-]", "_", m)
+        run_records = []
+        for r_idx in range(1, runs + 1):
+            seed_val = 42 + (r_idx - 1) * 100
+            run_dir = base_dir / f"run_{r_idx}_seed_{seed_val}"
+            manifest_file = run_dir / "manifest.json"
+            if not manifest_file.exists():
+                generate_stratified_dataset(
+                    easy_count=easy_count,
+                    medium_count=medium_count,
+                    hard_count=hard_count,
+                    output_dir=str(run_dir),
+                    seed=seed_val,
+                )
+            rep = evaluate_dataset(
+                manifest_path=str(manifest_file),
+                report_path=str(run_dir / f"eval_{safe_m}_run{r_idx}.json"),
+                model_name=m,
+                provider="auto",
+                dry_run=dry_run,
+                timeout_sec=timeout_sec,
+                max_retries=max_retries,
+            )
+            rel = rep["reliability_summary"]
+            run_records.append({
+                "run": r_idx,
+                "seed": seed_val,
+                "run_id": rep["reproducibility_metadata"]["run_id"],
+                "models_returned": rep["models_returned_by_api"],
+                "model_identity_status": rep["model_identity_status"],
+                "total_tasks": rep["total_tasks"],
+                "valid_model_responses": rel["valid_model_responses"],
+                "model_correct": rel["model_correct"],
+                "model_visual_mistakes": rel["model_visual_mistakes"],
+                "format_compliance_failures": rel["format_compliance_failures"],
+                "api_or_identity_failures": rel["api_or_identity_failures"],
+                "verified_model_accuracy_pct": rel["verified_model_accuracy_pct"],
+                "end_to_end_accuracy_pct": rel["end_to_end_accuracy_pct"],
+                "end_to_end_ci_95_pct": rel["end_to_end_ci_95_pct"],
+                "avg_latency_ms": rep["avg_latency_ms"],
+                "accuracy_by_task_type": rep["accuracy_by_task_type"],
+                "accuracy_by_difficulty": rep["accuracy_by_difficulty"],
+            })
+
+        e2e_accs = [x["end_to_end_accuracy_pct"] for x in run_records]
+        tot_correct = sum(x["model_correct"] for x in run_records)
+        tot_tasks = sum(x["total_tasks"] for x in run_records)
+        tot_valid = sum(x["valid_model_responses"] for x in run_records)
+        model_summaries.append({
+            "model_requested": m,
+            "runs_completed": runs,
+            "tasks_per_run": easy_count + medium_count + hard_count,
+            "total_tasks_across_runs": tot_tasks,
+            "mean_end_to_end_accuracy_pct": round(statistics.mean(e2e_accs), 2),
+            "std_dev_across_runs_pct": round(statistics.stdev(e2e_accs), 2) if len(e2e_accs) > 1 else 0.0,
+            "pooled_end_to_end_ci_95_pct": wilson_confidence_interval(tot_correct, tot_tasks),
+            "pooled_verified_model_accuracy_pct": round((tot_correct / tot_valid) * 100, 2) if tot_valid else None,
+            "total_visual_mistakes": sum(x["model_visual_mistakes"] for x in run_records),
+            "total_format_errors": sum(x["format_compliance_failures"] for x in run_records),
+            "total_api_or_identity_errors": sum(x["api_or_identity_failures"] for x in run_records),
+            "mean_latency_ms": round(statistics.mean(x["avg_latency_ms"] for x in run_records), 1),
+            "per_run_results": run_records,
+        })
+
+    out = {
+        "evaluation_type": "OFFLINE_SIMULATED_REPEATED_SCALE_BENCHMARK" if dry_run else "LIVE_REPEATED_SCALE_BENCHMARK",
+        "utc_timestamp": datetime.now(timezone.utc).isoformat(),
+        "models_benchmarked": model_summaries,
+    }
+    Path(report_path).parent.mkdir(parents=True, exist_ok=True)
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=2)
+    return out

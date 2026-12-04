@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw
 import generator
 import validator
 from generator import generate_dataset
-from validator import validate_single_task, validate_dataset
+from validator import validate_single_task, validate_dataset, run_mutation_suite
 
 
 def _get_task_by_type(tasks: list[dict], task_type: str) -> dict:
@@ -15,31 +15,25 @@ def _get_task_by_type(tasks: list[dict], task_type: str) -> dict:
 def test_mutant_01_off_by_one_ground_truth_rejected(tmp_path):
     """MUT-01: Changing ground_truth by +1 or -1 must be caught by independent visual recomputation."""
     tasks = generate_dataset(count=6, difficulty="medium", output_dir=str(tmp_path), seed=101)
-
     for t_type in ("shape_counting", "table_lookup"):
         base = _get_task_by_type(tasks, t_type)
         expected_code = "GROUND_TRUTH_MISMATCH" if t_type == "shape_counting" else "TABLE_OCR_CELL_MISMATCH"
-
         for delta in (-1, 1):
             mutant = copy.deepcopy(base)
             mutant["ground_truth"] = str(int(mutant["ground_truth"]) + delta)
             verdict = validate_single_task(mutant)
-            assert verdict["valid"] is False, f"Mutant (+{delta}) on {t_type} survived!"
-            codes = {r["code"] for r in verdict["rejection_reasons"]}
-            assert expected_code in codes
+            assert verdict["valid"] is False
+            assert expected_code in {r["code"] for r in verdict["rejection_reasons"]}
 
 
 def test_mutant_02_removed_object_from_rendered_png_rejected(tmp_path):
     """MUT-02: Erasing a target shape from the rendered PNG must be caught by pixel-level inspection."""
     tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=202)
     mutant = _get_task_by_type(tasks, "shape_counting")
-
-    target_color = mutant["metadata"]["target_color"]
-    target_shape = mutant["metadata"]["target_shape"]
     target_obj = next(
-        o for o in mutant["metadata"]["objects"] if o["color"] == target_color and o["shape"] == target_shape
+        o for o in mutant["metadata"]["objects"]
+        if o["color"] == mutant["metadata"]["target_color"] and o["shape"] == mutant["metadata"]["target_shape"]
     )
-
     with Image.open(mutant["image_path"]) as im:
         draw = ImageDraw.Draw(im)
         x0, y0, x1, y1 = target_obj["bbox"]
@@ -47,25 +41,20 @@ def test_mutant_02_removed_object_from_rendered_png_rejected(tmp_path):
         im.save(mutant["image_path"])
 
     verdict = validate_single_task(mutant)
-    assert verdict["valid"] is False, "Removed-object PNG mutant survived!"
-    codes = {r["code"] for r in verdict["rejection_reasons"]}
-    assert "PIXEL_COLOR_MISMATCH" in codes
+    assert verdict["valid"] is False
+    assert "PIXEL_COLOR_MISMATCH" in {r["code"] for r in verdict["rejection_reasons"]}
 
 
-def test_mutant_03_changed_chart_value_rejected(tmp_path):
-    """MUT-03: Changing a chart value in metadata so it disagrees with rendered bar heights must fail."""
+def test_mutant_03_swapped_chart_labels_in_png_rejected(tmp_path):
+    """MUT-03: Swapping x-axis labels in the actual rendered PNG must be caught by chart OCR."""
     tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=303)
     mutant = _get_task_by_type(tasks, "bar_chart")
-
-    vals = mutant["metadata"]["values"]
-    min_idx = vals.index(min(vals))
-    vals[min_idx] = max(vals) + 25
-    mutant["ground_truth"] = mutant["metadata"]["labels"][min_idx]
+    with Image.open(mutant["image_path"]) as im:
+        validator._flip_chart_xaxis_band_only(im).save(mutant["image_path"])
 
     verdict = validate_single_task(mutant)
-    assert verdict["valid"] is False, "Changed-chart-value mutant survived!"
-    codes = {r["code"] for r in verdict["rejection_reasons"]}
-    assert "CHART_BAR_HEIGHT_RANK_MISMATCH" in codes
+    assert verdict["valid"] is False
+    assert "CHART_XLABEL_MISMATCH" in {r["code"] for r in verdict["rejection_reasons"]}
 
 
 def test_mutant_04_chart_value_tie_rejected(tmp_path):
@@ -75,9 +64,8 @@ def test_mutant_04_chart_value_tie_rejected(tmp_path):
     mutant["metadata"]["values"][0] = mutant["metadata"]["values"][1]
 
     verdict = validate_single_task(mutant)
-    assert verdict["valid"] is False, "Chart-tie mutant survived!"
-    codes = {r["code"] for r in verdict["rejection_reasons"]}
-    assert "CHART_VALUE_TIE" in codes
+    assert verdict["valid"] is False
+    assert "CHART_VALUE_TIE" in {r["code"] for r in verdict["rejection_reasons"]}
 
 
 def test_mutant_05_forced_object_overlap_rejected(tmp_path):
@@ -87,13 +75,10 @@ def test_mutant_05_forced_object_overlap_rejected(tmp_path):
         tasks = generate_dataset(count=3, difficulty=diff, output_dir=str(sub), seed=505)
         mutant = _get_task_by_type(tasks, "shape_counting")
         objs = mutant["metadata"]["objects"]
-        assert len(objs) >= 2
-
         objs[0]["bbox"] = copy.deepcopy(objs[1]["bbox"])
         verdict = validate_single_task(mutant)
-        assert verdict["valid"] is False, f"Forced-overlap mutant survived on {diff}!"
-        codes = {r["code"] for r in verdict["rejection_reasons"]}
-        assert "OCCLUSION_BELOW_THRESHOLD" in codes
+        assert verdict["valid"] is False
+        assert "OCCLUSION_BELOW_THRESHOLD" in {r["code"] for r in verdict["rejection_reasons"]}
 
 
 def test_mutant_06_out_of_bounds_object_position_rejected(tmp_path):
@@ -103,16 +88,14 @@ def test_mutant_06_out_of_bounds_object_position_rejected(tmp_path):
     mutant["metadata"]["objects"][0]["bbox"] = [-15, 10, 25, 50]
 
     verdict = validate_single_task(mutant)
-    assert verdict["valid"] is False, "Out-of-bounds object mutant survived!"
-    codes = {r["code"] for r in verdict["rejection_reasons"]}
-    assert "OUT_OF_BOUNDS_POSITION" in codes
+    assert verdict["valid"] is False
+    assert "OUT_OF_BOUNDS_POSITION" in {r["code"] for r in verdict["rejection_reasons"]}
 
 
-def test_mutant_07_corrupted_table_cell_rejected(tmp_path):
+def test_mutant_07_incorrect_rendered_table_value_rejected(tmp_path):
     """MUT-07: Modifying a table cell value so rendered PNG pixels disagree with metadata must fail."""
     tasks = generate_dataset(count=3, difficulty="hard", output_dir=str(tmp_path), seed=707)
     mutant = _get_task_by_type(tasks, "table_lookup")
-
     target_sku = mutant["metadata"]["target_sku"]
     col_idx = mutant["metadata"]["columns"].index(mutant["metadata"]["target_column"])
     for row in mutant["metadata"]["rows"]:
@@ -122,13 +105,12 @@ def test_mutant_07_corrupted_table_cell_rejected(tmp_path):
             mutant["ground_truth"] = new_val
 
     verdict = validate_single_task(mutant)
-    assert verdict["valid"] is False, "Corrupted table cell mutant survived!"
-    codes = {r["code"] for r in verdict["rejection_reasons"]}
-    assert "TABLE_OCR_CELL_MISMATCH" in codes
+    assert verdict["valid"] is False
+    assert "TABLE_OCR_CELL_MISMATCH" in {r["code"] for r in verdict["rejection_reasons"]}
 
 
 def test_mutant_08_corrupted_metadata_and_duplicate_ids_rejected(tmp_path):
-    """MUT-08: Missing metadata keys, duplicate task IDs, and corrupted PNG bytes must all be rejected."""
+    """MUT-08: Missing metadata keys and duplicate task IDs must be rejected."""
     tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=808)
     manifest_path = tmp_path / "manifest.json"
 
@@ -138,12 +120,6 @@ def test_mutant_08_corrupted_metadata_and_duplicate_ids_rejected(tmp_path):
     assert v_missing["valid"] is False
     assert v_missing["rejection_reasons"][0]["code"] == "MISSING_MANIFEST_FIELDS"
 
-    m_corrupt_img = copy.deepcopy(tasks[1])
-    Path(m_corrupt_img["image_path"]).write_bytes(b"CORRUPTED_PNG_STREAM")
-    v_img = validate_single_task(m_corrupt_img)
-    assert v_img["valid"] is False
-    assert v_img["rejection_reasons"][0]["code"] == "CORRUPTED_IMAGE_FILE"
-
     dup_tasks = copy.deepcopy(tasks)
     dup_tasks[1]["task_id"] = dup_tasks[0]["task_id"]
     manifest_path.write_text(json.dumps(dup_tasks), encoding="utf-8")
@@ -152,41 +128,64 @@ def test_mutant_08_corrupted_metadata_and_duplicate_ids_rejected(tmp_path):
     assert "DUPLICATE_TASK_ID" in ds_rep["rejection_reason_summary"]
 
 
-def test_mutant_09_sabotaged_generator_caught_by_validator(tmp_path, monkeypatch):
-    """MUT-09: Sabotaging generator visibility is caught by independent validator occlusion checks."""
+def test_mutant_09_incorrect_shape_color_in_png_rejected(tmp_path):
+    """MUT-09: Repainting a shape in the saved PNG with a wrong color must be caught by RGB pixel sampling."""
+    tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=909)
+    mutant = _get_task_by_type(tasks, "shape_counting")
+    with Image.open(mutant["image_path"]) as im:
+        draw = ImageDraw.Draw(im)
+        x0, y0, x1, y1 = mutant["metadata"]["objects"][0]["bbox"]
+        draw.rectangle([x0, y0, x1, y1], fill=(128, 0, 128))
+        im.save(mutant["image_path"])
+
+    verdict = validate_single_task(mutant)
+    assert verdict["valid"] is False
+    assert "PIXEL_COLOR_MISMATCH" in {r["code"] for r in verdict["rejection_reasons"]}
+
+
+def test_mutant_10_generator_incorrect_ground_truth_rejected(tmp_path, monkeypatch):
+    """MUT-10: A generator producing wrong ground_truth is caught by independent pixel recomputation."""
     orig_compute = generator.compute_scene_visibility
 
-    def buggy_generator_visibility(width, height, objects, min_visibility_ratio):
+    def buggy_generator(width, height, objects, min_visibility_ratio):
         res = orig_compute(width, height, objects, min_visibility_ratio)
         for obj in res:
             obj["visible_ratio"] = 1.0
             obj["is_identifiable"] = True
         return res
 
-    monkeypatch.setattr(generator, "compute_scene_visibility", buggy_generator_visibility)
-    tasks = generate_dataset(count=6, difficulty="easy", output_dir=str(tmp_path), seed=909)
-    shape_tasks = [t for t in tasks if t["task_type"] == "shape_counting"]
-
-    for st in shape_tasks:
+    monkeypatch.setattr(generator, "compute_scene_visibility", buggy_generator)
+    tasks = generate_dataset(count=6, difficulty="easy", output_dir=str(tmp_path), seed=910)
+    for st in [t for t in tasks if t["task_type"] == "shape_counting"]:
         objs = st["metadata"]["objects"]
         if len(objs) >= 2:
             objs[0]["bbox"] = copy.deepcopy(objs[1]["bbox"])
             verdict = validate_single_task(st)
             assert verdict["valid"] is False
-            assert any(r["code"] == "OCCLUSION_BELOW_THRESHOLD" for r in verdict["rejection_reasons"])
+            assert "OCCLUSION_BELOW_THRESHOLD" in {r["code"] for r in verdict["rejection_reasons"]}
 
 
-def test_mutant_10_sabotaged_validator_caught_by_mutation_suite(tmp_path, monkeypatch):
-    """MUT-10: Proves that sabotaging validator.validate_single_task allows a mutant to survive."""
-    tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=1010)
-    mutant = _get_task_by_type(tasks, "shape_counting")
-    mutant["ground_truth"] = str(int(mutant["ground_truth"]) + 1)
+def test_mutant_11_corrupted_image_bytes_rejected(tmp_path):
+    """MUT-11: Corrupted PNG image bytes must be caught with CORRUPTED_IMAGE_FILE."""
+    tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=911)
+    mutant = copy.deepcopy(tasks[0])
+    Path(mutant["image_path"]).write_bytes(b"CORRUPTED_PNG_STREAM")
 
-    monkeypatch.setattr(
-        validator,
-        "validate_single_task",
-        lambda task: {"task_id": task.get("task_id"), "valid": True, "rejection_reasons": []},
+    verdict = validate_single_task(mutant)
+    assert verdict["valid"] is False
+    assert verdict["rejection_reasons"][0]["code"] == "CORRUPTED_IMAGE_FILE"
+
+
+def test_mutant_12_mutation_suite_detects_sabotaged_validator(tmp_path):
+    """MUT-12: Proves the mutation suite actually detects a sabotaged validator (kill rate drops below 100%)."""
+    def sabotaged_validator(task):
+        return {"task_id": task.get("task_id"), "valid": True, "rejection_reasons": []}
+
+    sabotaged_report = run_mutation_suite(
+        work_dir=str(tmp_path / "sabotaged"),
+        report_path=str(tmp_path / "sabotaged_report.json"),
+        validator_fn=sabotaged_validator,
     )
-
-    sabotaged_verdict = validator.validate_single_task(mutant)
-    assert sabotaged_verdict["valid"] is True
+    assert sabotaged_report["total_mutants"] == 12
+    assert sabotaged_report["mutants_survived"] >= 11
+    assert sabotaged_report["mutation_score_pct"] < 100.0
