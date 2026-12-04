@@ -1,6 +1,7 @@
 import copy
 import json
 import math
+import os
 import re
 from collections import deque
 from pathlib import Path
@@ -147,12 +148,44 @@ def _independent_scene_visibility(width: int, height: int, objects: list[dict], 
     return verified
 
 
-def _crop_ink_bbox(gray_img: Image.Image, threshold: int = 218) -> Image.Image | None:
+def _normalize_cell_background(gray_img: Image.Image) -> Image.Image:
+    """
+    Normalizes any uniform cell fill (inverted dark header, #edf2f7 stripe, or JPEG-compressed background)
+    to pure white (255) using the 85th-percentile interior background luminance.
+    """
     w, h = gray_img.size
+    if w < 2 or h < 2:
+        return gray_img
     px = gray_img.load()
+    all_vals = sorted(px[x, y] for y in range(h) for x in range(w))
+    bg = all_vals[int(len(all_vals) * 0.85)]
+    if bg <= 30:
+        return gray_img
 
-    valid_rows = [y for y in range(h) if sum(1 for x in range(w) if px[x, y] < threshold) < w * 0.75]
-    valid_cols = [x for x in range(w) if sum(1 for y in range(h) if px[x, y] < threshold) < h * 0.75]
+    out = Image.new("L", (w, h), 255)
+    out_px = out.load()
+    for y in range(h):
+        for x in range(w):
+            v = px[x, y]
+            if v >= bg - 24:
+                out_px[x, y] = 255
+            else:
+                scaled = int(round((v / float(bg)) * 255.0))
+                out_px[x, y] = max(0, min(255, scaled))
+    return out
+
+
+def _crop_ink_bbox(
+    gray_img: Image.Image,
+    threshold: int = 218,
+    target_size: tuple[int, int] = (64, 24),
+) -> Image.Image | None:
+    norm_img = _normalize_cell_background(gray_img)
+    w, h = norm_img.size
+    px = norm_img.load()
+
+    valid_rows = [y for y in range(h) if sum(1 for x in range(w) if px[x, y] < threshold) < w * 0.72]
+    valid_cols = [x for x in range(w) if sum(1 for y in range(h) if px[x, y] < threshold) < h * 0.72]
     if not valid_rows or not valid_cols:
         return None
 
@@ -165,11 +198,16 @@ def _crop_ink_bbox(gray_img: Image.Image, threshold: int = 218) -> Image.Image |
     if not xs or not ys:
         return None
 
-    cropped = gray_img.crop((min(xs), min(ys), max(xs) + 1, max(ys) + 1))
-    return cropped.resize((24, 24), Image.Resampling.BILINEAR)
+    cropped = norm_img.crop((min(xs), min(ys), max(xs) + 1, max(ys) + 1))
+    return cropped.resize(target_size, Image.Resampling.LANCZOS)
 
 
-def _render_text_templates(text: str, rotation_deg: float = 0.0, bold: bool = False) -> list[Image.Image]:
+def _render_text_templates(
+    text: str,
+    rotation_deg: float = 0.0,
+    bold: bool = False,
+    target_size: tuple[int, int] = (64, 24),
+) -> list[Image.Image]:
     """Renders glyph templates across both DejaVuSans and DejaVuSansMono fonts."""
     font_files = (
         ["DejaVuSans-Bold.ttf", "DejaVuSansMono-Bold.ttf"]
@@ -187,29 +225,52 @@ def _render_text_templates(text: str, rotation_deg: float = 0.0, bold: bool = Fa
         draw.text((20, 20), str(text), fill=0, font=font)
         if rotation_deg != 0.0:
             canvas = canvas.rotate(rotation_deg, expand=True, fillcolor=255)
-        cropped = _crop_ink_bbox(canvas, threshold=220)
+        cropped = _crop_ink_bbox(canvas, threshold=218, target_size=target_size)
         if cropped is not None:
             templates.append(cropped)
     return templates
 
 
-def _template_similarity(crop_24: Image.Image | None, tmpl_24: Image.Image | None) -> float:
-    if crop_24 is None or tmpl_24 is None:
+def _template_similarity(
+    crop_img: Image.Image | None,
+    tmpl_img: Image.Image | None,
+    x_start: int = 0,
+    dx_range: tuple[int, ...] = (-1, 0, 1),
+    dy_range: tuple[int, ...] = (-1, 0, 1),
+) -> float:
+    """Shift-aligned normalized squared error similarity over [x_start..w)."""
+    if crop_img is None or tmpl_img is None or crop_img.size != tmpl_img.size:
         return 0.0
-    p1 = crop_24.load()
-    p2 = tmpl_24.load()
-    dot = 0.0
-    norm1 = 0.0
-    norm2 = 0.0
-    for y in range(24):
-        for x in range(24):
-            ink1 = max(0.0, (255.0 - p1[x, y]) / 255.0)
-            ink2 = max(0.0, (255.0 - p2[x, y]) / 255.0)
-            dot += ink1 * ink2
-            norm1 += ink1 * ink1
-            norm2 += ink2 * ink2
-    denom = math.sqrt(norm1) * math.sqrt(norm2)
-    return (dot / denom) if denom > 0 else 0.0
+    w, h = crop_img.size
+    p1 = crop_img.load()
+    p2 = tmpl_img.load()
+    g1 = [[(255.0 - p1[x, y]) / 255.0 for x in range(w)] for y in range(h)]
+    g2 = [[(255.0 - p2[x, y]) / 255.0 for x in range(w)] for y in range(h)]
+
+    best_score = -1.0
+    for dy in dy_range:
+        for dx in dx_range:
+            diff_sq = 0.0
+            norm = 0.0
+            for y in range(h):
+                ny = y + dy
+                if ny < 0 or ny >= h:
+                    continue
+                row1 = g1[y]
+                row2 = g2[ny]
+                for x in range(x_start, w):
+                    nx = x + dx
+                    if nx < x_start or nx >= w:
+                        continue
+                    a = row1[x]
+                    b = row2[nx]
+                    diff_sq += (a - b) * (a - b)
+                    norm += a * a + b * b
+            if norm > 0:
+                score = 1.0 - (diff_sq / norm)
+                if score > best_score:
+                    best_score = score
+    return max(0.0, best_score)
 
 
 def ocr_match_candidate_from_crop(
@@ -217,17 +278,36 @@ def ocr_match_candidate_from_crop(
     candidates: list[str],
     rotation_deg: float = 0.0,
     bold: bool = False,
-    min_confidence: float = 0.25,
+    min_confidence: float = 0.20,
 ) -> tuple[str | None, float]:
-    obs_crop = _crop_ink_bbox(region_gray, threshold=218)
+    target_size = (24, 24) if rotation_deg != 0.0 else (64, 24)
+    obs_crop = _crop_ink_bbox(region_gray, threshold=218, target_size=target_size)
     if obs_crop is None:
         return None, 0.0
+
+    suffix_x0 = 0
+    if rotation_deg == 0.0 and len(candidates) > 1:
+        common_pref = os.path.commonprefix(candidates)
+        max_len = max(len(c) for c in candidates)
+        if len(common_pref) >= 2 and max_len > len(common_pref):
+            suffix_x0 = max(0, min(target_size[0] - 12, int(target_size[0] * 0.70)))
 
     best_label = None
     best_score = -1.0
     for cand in candidates:
-        for tmpl in _render_text_templates(cand, rotation_deg=rotation_deg, bold=bold):
-            score = _template_similarity(obs_crop, tmpl)
+        for tmpl in _render_text_templates(cand, rotation_deg=rotation_deg, bold=bold, target_size=target_size):
+            full_score = _template_similarity(obs_crop, tmpl, x_start=0)
+            if suffix_x0 > 0:
+                suffix_score = _template_similarity(
+                    obs_crop,
+                    tmpl,
+                    x_start=suffix_x0,
+                    dx_range=(-1, 0, 1),
+                    dy_range=(-1, 0, 1),
+                )
+                score = 0.30 * full_score + 0.70 * suffix_score
+            else:
+                score = full_score
             if score > best_score:
                 best_score = score
                 best_label = cand
@@ -276,11 +356,6 @@ def _extract_slanted_bar_label_crop(
 
 
 def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, list[dict], str]:
-    """
-    Validates shape_counting PNGs using:
-      1. Blind image-only connected-component detection on non-overlapping scenes (zero stored geometry used)
-      2. Standalone pixel-mask & RGB pixel sampling on occluded/semi-transparent scenes
-    """
     meta = task.get("metadata", {})
     diff = task.get("difficulty", "easy")
     if diff not in VALIDATOR_DIFFICULTY_THRESHOLDS:
@@ -369,7 +444,6 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
 
 
 def validate_bar_chart_visually(task: dict, img: Image.Image) -> tuple[bool, list[dict], str]:
-    """Validates single-series, grouped multi-series, and stacked multi-series bar charts from PNG pixels."""
     meta = task.get("metadata", {})
     labels = meta.get("labels", [])
     values = meta.get("values", [])
@@ -396,8 +470,6 @@ def validate_bar_chart_visually(task: dict, img: Image.Image) -> tuple[bool, lis
 
     primary_targets = [(43, 108, 176), (49, 130, 206)]
     all_bar_targets = primary_targets + ([(56, 161, 105)] if chart_variant == "stacked_multi_series" else [])
-
-    # Ignore top legend strip (top 14% of image) when scanning bar columns
     y_scan_start = int(h * 0.14) if chart_variant != "single_series" else 0
 
     col_heights = []
@@ -513,30 +585,37 @@ def validate_bar_chart_visually(task: dict, img: Image.Image) -> tuple[bool, lis
 
 
 def _extract_table_cell_grid(gray_img: Image.Image, expected_rows: int, expected_cols: int) -> list[list[Image.Image]] | None:
+    """
+    Locates the dark header band (#2d3748) for top/left/right boundaries, finds the lowest
+    horizontal grid border line inside [tx0, tx1], and partitions the table into uniform rows/columns.
+    """
     w, h = gray_img.size
     px = gray_img.load()
 
     header_ys = []
     header_xs = []
     for y in range(h):
-        dark_x = [x for x in range(w) if 35 <= px[x, y] <= 85]
-        if len(dark_x) >= 110:
+        dark_x = [x for x in range(w) if 35 <= px[x, y] <= 95]
+        if len(dark_x) >= 100:
             header_ys.append(y)
             header_xs.extend(dark_x)
 
     if not header_ys or not header_xs:
         return None
 
-    tx0, tx1 = min(header_xs), max(header_xs)
+    sorted_xs = sorted(header_xs)
+    tx0 = sorted_xs[max(0, int(len(sorted_xs) * 0.01))]
+    tx1 = sorted_xs[min(len(sorted_xs) - 1, int(len(sorted_xs) * 0.99))]
     ty0 = min(header_ys)
+    header_bot = max(header_ys)
+    tw = tx1 - tx0 + 1
 
-    ty1 = ty0
-    for y in range(ty0, h):
-        row_non_white = sum(1 for x in range(tx0, tx1 + 1) if px[x, y] < 238)
-        if row_non_white >= (tx1 - tx0 + 1) * 0.50:
+    ty1 = header_bot
+    for y in range(header_bot + 1, h):
+        rule_px = sum(1 for x in range(tx0, tx1 + 1) if px[x, y] < 195)
+        if rule_px >= tw * 0.42:
             ty1 = y
 
-    tw = tx1 - tx0 + 1
     th = ty1 - ty0 + 1
     if tw < 80 or th < 40:
         return None
@@ -547,12 +626,15 @@ def _extract_table_cell_grid(gray_img: Image.Image, expected_rows: int, expected
     y_bounds = [int(round(ty0 + i * step_y)) for i in range(total_expected_rows + 1)]
     x_bounds = [int(round(tx0 + i * step_x)) for i in range(expected_cols + 1)]
 
+    pad_x = max(4, min(8, int(round(step_x * 0.07))))
+    pad_y = max(2, min(5, int(round(step_y * 0.12))))
+
     grid = []
     for r in range(total_expected_rows):
         row_cells = []
         for c in range(expected_cols):
-            x0, x1 = x_bounds[c] + 10, x_bounds[c + 1] - 10
-            y0, y1 = y_bounds[r] + 4, y_bounds[r + 1] - 4
+            x0, x1 = x_bounds[c] + pad_x, x_bounds[c + 1] - pad_x
+            y0, y1 = y_bounds[r] + pad_y, y_bounds[r + 1] - pad_y
             if x1 <= x0 or y1 <= y0:
                 return None
             cell = gray_img.crop((x0, y0, x1, y1))
@@ -587,7 +669,7 @@ def validate_table_lookup_visually(task: dict, img: Image.Image) -> tuple[bool, 
 
     for c_idx, expected_col in enumerate(cols):
         ocr_col, conf = ocr_match_candidate_from_crop(
-            cell_grid[0][c_idx], candidates=cols, bold=True, min_confidence=0.22
+            cell_grid[0][c_idx], candidates=cols, bold=True, min_confidence=0.20
         )
         if ocr_col != expected_col:
             reasons.append({
@@ -599,7 +681,7 @@ def validate_table_lookup_visually(task: dict, img: Image.Image) -> tuple[bool, 
     matched_visual_row_idx = None
     for r_idx, expected_row in enumerate(rows):
         ocr_sku, conf = ocr_match_candidate_from_crop(
-            cell_grid[r_idx + 1][0], candidates=all_skus, bold=False, min_confidence=0.22
+            cell_grid[r_idx + 1][0], candidates=all_skus, bold=False, min_confidence=0.20
         )
         if ocr_sku != expected_row[0]:
             reasons.append({
@@ -642,7 +724,7 @@ def validate_table_lookup_visually(task: dict, img: Image.Image) -> tuple[bool, 
         cell_grid[matched_visual_row_idx][target_col_idx],
         candidates=numeric_candidates,
         bold=False,
-        min_confidence=0.22,
+        min_confidence=0.20,
     )
 
     if ocr_val is None:

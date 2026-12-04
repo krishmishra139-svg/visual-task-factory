@@ -57,9 +57,9 @@ def build_strict_json_prompt(question: str) -> str:
 def parse_strict_json_answer(raw_text: str) -> tuple[str | int | None, bool, str | None]:
     """
     Strictly enforces JSON-only responses with exact schema {"answer": <scalar>}:
-      - Rejects plain-text responses (no fallback to unformatted prose)
-      - Rejects JSON objects with missing or extra keys (must have exact key set {"answer"})
-      - Rejects booleans, nulls, lists, and nested objects
+- Rejects plain-text responses (no fallback to unformatted prose)
+- Rejects JSON objects with missing or extra keys (must have exact key set {"answer"})
+- Rejects booleans, nulls, lists, and nested objects
     Returns: (raw_scalar_value, is_strict_json_valid, format_error_reason)
     """
     if not raw_text or not raw_text.strip():
@@ -95,9 +95,9 @@ def parse_strict_json_answer(raw_text: str) -> tuple[str | int | None, bool, str
 def normalize_answer(text: str, answer_type: str) -> tuple[str, bool, str | None]:
     """
     Parses strict single-key JSON first, then validates scalar value by answer_type:
-      - integer: value must be an int or pure integer string with zero explanatory text
+- integer: value must be an int or pure integer string with zero explanatory text
         and exactly ONE numeric occurrence (rejects "5 and 5" or "5 or 7").
-      - exact_string: non-empty scalar string normalized for case and outer punctuation.
+- exact_string: non-empty scalar string normalized for case and outer punctuation.
     Returns: (normalized_answer, parsed_strict_json, format_issue)
     """
     scalar_val, used_json, parse_err = parse_strict_json_answer(text)
@@ -153,8 +153,8 @@ def classify_outcome(
 ) -> tuple[str, str | None]:
     """
     Separates infrastructure/identity failures, formatting compliance failures, and visual reasoning errors:
-      - outcome_group: 'api_failure' | 'format_failure' | 'model_correct' | 'model_mistake'
-      - failure_reason: specific subcategory when not passed
+- outcome_group: 'api_failure' | 'format_failure' | 'model_correct' | 'model_mistake'
+- failure_reason: specific subcategory when not passed
     """
     if error_info:
         return "api_failure", error_info.get("category", "API error")
@@ -210,8 +210,8 @@ def verify_live_provider_credentials_and_model(
 ) -> dict:
     """
     Pre-flight check for live evaluation:
-      1. Verifies the required API key (GEMINI_API_KEY or GROQ_API_KEY) is set.
-      2. Queries the provider's model registry endpoint to verify the model is available.
+1. Verifies the required API key (GEMINI_API_KEY or GROQ_API_KEY) is set.
+2. Queries the provider's model registry endpoint to verify the model is available.
     Raises RuntimeError with an actionable message if live evaluation cannot proceed.
     """
     resolved = detect_provider(model_name, provider)
@@ -501,11 +501,11 @@ def evaluate_dataset(
 ) -> dict:
     """
     Reproducible, reliability-hardened evaluation loop:
-      - Auto-generates and visually validates the manifest if `manifest_path` does not exist yet
-      - In live mode (`dry_run=False`), verifies API credentials and model registry availability up front
-      - Enforces strict single-key JSON parsing (`{"answer": ...}`) and single-occurrence integer validation
-      - Quarantines unverified model identities so unverified model accuracy is never published
-      - Separates API/identity failures, formatting compliance failures, and visual reasoning mistakes
+- Auto-generates and visually validates the manifest if `manifest_path` does not exist yet
+- In live mode (`dry_run=False`), verifies API credentials and model registry availability up front
+- Enforces strict single-key JSON parsing (`{"answer": ...}`) and single-occurrence integer validation
+- Quarantines unverified model identities so unverified model accuracy is never published
+- Separates API/identity failures, formatting compliance failures, and visual reasoning mistakes
     """
     m_path = Path(manifest_path)
     if not m_path.exists():
@@ -529,6 +529,7 @@ def evaluate_dataset(
     with open(m_path, "r", encoding="utf-8") as f:
         tasks = json.load(f)
 
+    generated_count = len(tasks)
     resolved_provider = detect_provider(model_name, provider) if not dry_run else "offline_simulation"
     evaluation_type = "OFFLINE_SIMULATED_BASELINE" if dry_run else "LIVE_FRONTIER_MODEL_EVALUATION"
     run_timestamp = datetime.now(timezone.utc).isoformat()
@@ -737,6 +738,7 @@ def evaluate_dataset(
         "unverified_identity_tasks": unverified_identity_tasks,
         "strict_json_compliance_pct": round((strict_json_compliant_count / answered_count) * 100, 2) if answered_count else 0.0,
         "sample_tier": "large_scale_benchmark" if total >= 100 else "bounded_smoke_benchmark",
+        "total_tasks_generated": generated_count,
         "total_tasks": total,
         "quarantined_count": len(quarantined_invalid_tasks),
         "quarantined_invalid_tasks": quarantined_invalid_tasks,
@@ -790,7 +792,9 @@ def evaluate_multiseed(
     target_seeds = seeds or [42, 101, 202]
     per_seed_summaries = []
     agg_passed = 0
+    agg_generated = 0
     agg_total = 0
+    agg_quarantined = 0
     agg_by_type = {}
     agg_by_diff = {}
 
@@ -809,10 +813,17 @@ def evaluate_multiseed(
             model_name=model_name,
             dry_run=dry_run,
         )
+        print(
+            f"Seed {s}: evaluated={rep['total_tasks']}, "
+            f"quarantined={rep['quarantined_count']}"
+        )
+
+        seed_generated = rep.get("total_tasks_generated", rep["total_tasks"] + rep["quarantined_count"])
         per_seed_summaries.append({
             "seed": s,
             "run_id": rep["reproducibility_metadata"]["run_id"],
             "manifest_sha256": rep["reproducibility_metadata"]["manifest_sha256"],
+            "total_tasks_generated": seed_generated,
             "total_tasks": rep["total_tasks"],
             "quarantined_count": rep["quarantined_count"],
             "passed_tasks": rep["passed_tasks"],
@@ -821,8 +832,10 @@ def evaluate_multiseed(
             "by_task_type": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_task_type"].items()},
             "by_difficulty": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_difficulty"].items()},
         })
+        agg_generated += seed_generated
         agg_passed += rep["passed_tasks"]
         agg_total += rep["total_tasks"]
+        agg_quarantined += rep["quarantined_count"]
 
         for k, v in rep["accuracy_by_task_type"].items():
             agg_by_type.setdefault(k, {"passed": 0, "total": 0, "seed_accs": []})
@@ -866,7 +879,9 @@ def evaluate_multiseed(
         "model_evaluated": "offline-simulated-baseline" if dry_run else model_name,
         "seeds": target_seeds,
         "tasks_per_seed": easy_per_seed + medium_per_seed + hard_per_seed,
+        "total_tasks_generated": agg_generated,
         "total_tasks_evaluated": agg_total,
+        "total_tasks_quarantined": agg_quarantined,
         "total_passed": agg_passed,
         "mean_accuracy_pct": mean_acc,
         "std_dev_across_seeds_pct": std_acc,

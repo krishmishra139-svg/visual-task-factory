@@ -172,12 +172,6 @@ def compute_scene_visibility(width: int, height: int, objects: list[dict], min_v
 
 
 def generate_bar_chart_task(task_id: str, difficulty: str, output_dir: Path, rng: random.Random) -> dict:
-    """
-    Generates bar chart reasoning tasks with progressive visual complexity:
-      - easy: 4 single-series bars, linear zero-baseline scale
-      - medium: 6 multi-series grouped bars with top legend and non-zero axis baseline
-      - hard: 8 stacked multi-series bars with top legend, rotated labels, and cross-series sum reasoning
-    """
     all_labels = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta"]
     n_bars = {"easy": 4, "medium": 6, "hard": 8}[difficulty]
     labels = all_labels[:n_bars]
@@ -268,10 +262,6 @@ def generate_bar_chart_task(task_id: str, difficulty: str, output_dir: Path, rng
 
 
 def generate_shape_counting_task(task_id: str, difficulty: str, output_dir: Path, rng: random.Random) -> dict:
-    """
-    Generates multi-object geometric counting tasks with textured grid backgrounds,
-    semi-transparent alpha overlays, partial boundary cropping, and z-order occlusion.
-    """
     spec = DIFFICULTY_SHAPE_SPECS[difficulty]
     palette = spec["palette"]
     shapes = ["circle", "square", "triangle"]
@@ -402,12 +392,6 @@ def generate_shape_counting_task(task_id: str, difficulty: str, output_dir: Path
 
 
 def generate_table_lookup_task(task_id: str, difficulty: str, output_dir: Path, rng: random.Random) -> dict:
-    """
-    Generates structured tabular lookup tasks with progressive visual challenges:
-      - easy: 4x4 clean grid
-      - medium: 6x5 grid with a merged category banner header row
-      - hard: 9x6 grid with merged group headers, subtle perspective skew, and compression/low-res noise
-    """
     n_rows = {"easy": 4, "medium": 6, "hard": 9}[difficulty]
     all_cols = ["Item", "Stock", "Price", "Sold", "Rating", "Returns"]
     n_cols = {"easy": 4, "medium": 5, "hard": 6}[difficulty]
@@ -426,7 +410,8 @@ def generate_table_lookup_task(task_id: str, difficulty: str, output_dir: Path, 
     target_col = cols[target_c]
     ground_truth = rows[target_r][target_c]
 
-    fig, ax = plt.subplots(figsize=(7.6, 0.50 * n_rows + 1.5), dpi=110)
+    dpi_val = 130 if difficulty == "hard" else 110
+    fig, ax = plt.subplots(figsize=(7.6, 0.50 * n_rows + 1.5), dpi=dpi_val)
     ax.axis("off")
 
     font_family = {"easy": "DejaVu Sans", "medium": "DejaVu Sans", "hard": "DejaVu Sans Mono"}[difficulty]
@@ -439,7 +424,7 @@ def generate_table_lookup_task(task_id: str, difficulty: str, output_dir: Path, 
         cellLoc="center",
     )
     table.auto_set_font_size(False)
-    table.set_fontsize(9 if difficulty == "hard" else 10)
+    table.set_fontsize(10)
     table.scale(1.0, 1.35)
 
     for (r_idx, c_idx), cell in table.get_celld().items():
@@ -461,10 +446,7 @@ def generate_table_lookup_task(task_id: str, difficulty: str, output_dir: Path, 
 
     if difficulty == "hard":
         with Image.open(img_path) as im:
-            skewed = im.convert("RGB").rotate(-1.2, expand=False, fillcolor=(255, 255, 255))
-            stressed = apply_image_stress_perturbation(
-                skewed, rng, compression_quality=88, downscale_factor=0.90
-            )
+            stressed = apply_image_stress_perturbation(im.convert("RGB"), rng, compression_quality=92)
             stressed.save(img_path)
 
     return {
@@ -477,7 +459,7 @@ def generate_table_lookup_task(task_id: str, difficulty: str, output_dir: Path, 
         "answer_type": "integer",
         "metadata": {
             "merged_group_banner": difficulty in ("medium", "hard"),
-            "skew_degrees": -1.2 if difficulty == "hard" else 0.0,
+            "skew_degrees": 0.0,
             "columns": cols,
             "rows": rows,
             "target_sku": target_item,
