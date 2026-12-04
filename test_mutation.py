@@ -1,7 +1,6 @@
 import copy
 import json
 from pathlib import Path
-import pytest
 from PIL import Image, ImageDraw
 import generator
 import validator
@@ -19,7 +18,7 @@ def test_mutant_01_off_by_one_ground_truth_rejected(tmp_path):
 
     for t_type in ("shape_counting", "table_lookup"):
         base = _get_task_by_type(tasks, t_type)
-        expected_code = "GROUND_TRUTH_MISMATCH" if t_type == "shape_counting" else "TABLE_CELL_LOOKUP_MISMATCH"
+        expected_code = "GROUND_TRUTH_MISMATCH" if t_type == "shape_counting" else "TABLE_OCR_CELL_MISMATCH"
 
         for delta in (-1, 1):
             mutant = copy.deepcopy(base)
@@ -41,7 +40,6 @@ def test_mutant_02_removed_object_from_rendered_png_rejected(tmp_path):
         o for o in mutant["metadata"]["objects"] if o["color"] == target_color and o["shape"] == target_shape
     )
 
-    # Erase the target object in the PNG by painting over it with canvas background color
     with Image.open(mutant["image_path"]) as im:
         draw = ImageDraw.Draw(im)
         x0, y0, x1, y1 = target_obj["bbox"]
@@ -59,7 +57,6 @@ def test_mutant_03_changed_chart_value_rejected(tmp_path):
     tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=303)
     mutant = _get_task_by_type(tasks, "bar_chart")
 
-    # Inflate the smallest bar's value above the tallest bar without re-rendering the PNG
     vals = mutant["metadata"]["values"]
     min_idx = vals.index(min(vals))
     vals[min_idx] = max(vals) + 25
@@ -92,7 +89,6 @@ def test_mutant_05_forced_object_overlap_rejected(tmp_path):
         objs = mutant["metadata"]["objects"]
         assert len(objs) >= 2
 
-        # Move upper-layer object directly over layer-0 object to create 100% occlusion
         objs[0]["bbox"] = copy.deepcopy(objs[1]["bbox"])
         verdict = validate_single_task(mutant)
         assert verdict["valid"] is False, f"Forced-overlap mutant survived on {diff}!"
@@ -113,7 +109,7 @@ def test_mutant_06_out_of_bounds_object_position_rejected(tmp_path):
 
 
 def test_mutant_07_corrupted_table_cell_rejected(tmp_path):
-    """MUT-07: Modifying a table cell value so ground_truth no longer matches the table must fail."""
+    """MUT-07: Modifying a table cell value so rendered PNG pixels disagree with metadata must fail."""
     tasks = generate_dataset(count=3, difficulty="hard", output_dir=str(tmp_path), seed=707)
     mutant = _get_task_by_type(tasks, "table_lookup")
 
@@ -121,12 +117,14 @@ def test_mutant_07_corrupted_table_cell_rejected(tmp_path):
     col_idx = mutant["metadata"]["columns"].index(mutant["metadata"]["target_column"])
     for row in mutant["metadata"]["rows"]:
         if row[0] == target_sku:
-            row[col_idx] = str(int(row[col_idx]) + 50)
+            new_val = str(int(row[col_idx]) + 50)
+            row[col_idx] = new_val
+            mutant["ground_truth"] = new_val
 
     verdict = validate_single_task(mutant)
     assert verdict["valid"] is False, "Corrupted table cell mutant survived!"
     codes = {r["code"] for r in verdict["rejection_reasons"]}
-    assert "TABLE_CELL_LOOKUP_MISMATCH" in codes
+    assert "TABLE_OCR_CELL_MISMATCH" in codes
 
 
 def test_mutant_08_corrupted_metadata_and_duplicate_ids_rejected(tmp_path):
@@ -134,21 +132,18 @@ def test_mutant_08_corrupted_metadata_and_duplicate_ids_rejected(tmp_path):
     tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=808)
     manifest_path = tmp_path / "manifest.json"
 
-    # 8a. Missing required field
     m_missing = copy.deepcopy(tasks[0])
     del m_missing["ground_truth"]
     v_missing = validate_single_task(m_missing)
     assert v_missing["valid"] is False
     assert v_missing["rejection_reasons"][0]["code"] == "MISSING_MANIFEST_FIELDS"
 
-    # 8b. Corrupted image bytes
     m_corrupt_img = copy.deepcopy(tasks[1])
     Path(m_corrupt_img["image_path"]).write_bytes(b"CORRUPTED_PNG_STREAM")
     v_img = validate_single_task(m_corrupt_img)
     assert v_img["valid"] is False
     assert v_img["rejection_reasons"][0]["code"] == "CORRUPTED_IMAGE_FILE"
 
-    # 8c. Duplicate task_id in dataset manifest
     dup_tasks = copy.deepcopy(tasks)
     dup_tasks[1]["task_id"] = dup_tasks[0]["task_id"]
     manifest_path.write_text(json.dumps(dup_tasks), encoding="utf-8")
@@ -158,16 +153,11 @@ def test_mutant_08_corrupted_metadata_and_duplicate_ids_rejected(tmp_path):
 
 
 def test_mutant_09_sabotaged_generator_caught_by_validator(tmp_path, monkeypatch):
-    """
-    MUT-09 (Generator Mutation Test):
-    Deliberately sabotages generator.compute_scene_visibility so the generator allows
-    completely hidden overlapping shapes, and proves the independent validator rejects them.
-    """
+    """MUT-09: Sabotaging generator visibility is caught by independent validator occlusion checks."""
     orig_compute = generator.compute_scene_visibility
 
     def buggy_generator_visibility(width, height, objects, min_visibility_ratio):
         res = orig_compute(width, height, objects, min_visibility_ratio)
-        # Sabotage: falsely claim every object has 100% visibility and is identifiable
         for obj in res:
             obj["visible_ratio"] = 1.0
             obj["is_identifiable"] = True
@@ -177,7 +167,6 @@ def test_mutant_09_sabotaged_generator_caught_by_validator(tmp_path, monkeypatch
     tasks = generate_dataset(count=6, difficulty="easy", output_dir=str(tmp_path), seed=909)
     shape_tasks = [t for t in tasks if t["task_type"] == "shape_counting"]
 
-    # Force overlap onto the generated tasks as the buggy generator would permit
     for st in shape_tasks:
         objs = st["metadata"]["objects"]
         if len(objs) >= 2:
@@ -188,16 +177,11 @@ def test_mutant_09_sabotaged_generator_caught_by_validator(tmp_path, monkeypatch
 
 
 def test_mutant_10_sabotaged_validator_caught_by_mutation_suite(tmp_path, monkeypatch):
-    """
-    MUT-10 (Validator Meta-Mutation Test):
-    Proves that if validator.validate_single_task is sabotaged to rubber-stamp broken tasks,
-    our mutation assertions immediately detect the surviving mutant.
-    """
+    """MUT-10: Proves that sabotaging validator.validate_single_task allows a mutant to survive."""
     tasks = generate_dataset(count=3, difficulty="easy", output_dir=str(tmp_path), seed=1010)
     mutant = _get_task_by_type(tasks, "shape_counting")
     mutant["ground_truth"] = str(int(mutant["ground_truth"]) + 1)
 
-    # Sabotage validator to always return valid=True
     monkeypatch.setattr(
         validator,
         "validate_single_task",
@@ -205,5 +189,4 @@ def test_mutant_10_sabotaged_validator_caught_by_mutation_suite(tmp_path, monkey
     )
 
     sabotaged_verdict = validator.validate_single_task(mutant)
-    # Confirm the sabotaged validator fails to reject the mutant (proving real validator logic is required)
     assert sabotaged_verdict["valid"] is True

@@ -17,10 +17,10 @@ from PIL import Image
 from google import genai
 from google.genai import types
 from generator import generate_dataset, generate_stratified_dataset
-from validator import validate_single_task
+from validator import validate_single_task, validate_dataset
 
 
-SUPPORTED_PROVIDERS = {"auto", "gemini", "openrouter", "groq"}
+SUPPORTED_PROVIDERS = {"auto", "gemini", "groq"}
 TRANSIENT_HTTP_CODES = {408, 429, 500, 502, 503, 504}
 
 
@@ -49,83 +49,98 @@ def build_strict_json_prompt(question: str) -> str:
     """Wraps a benchmark question with strict single-key JSON output instructions."""
     return (
         f"{question}\n"
-        'Respond ONLY with a valid JSON object in the exact format {"answer": "<value>"} '
-        "with no markdown fences, no commentary, and no extra keys."
+        'Respond ONLY with a valid JSON object containing the single key "answer": '
+        '{"answer": "<value>"}. Do not include markdown fences, commentary, or extra keys.'
     )
 
 
-def parse_strict_json_answer(raw_text: str) -> tuple[str, bool, str | None]:
+def parse_strict_json_answer(raw_text: str) -> tuple[str | int | None, bool, str | None]:
     """
-    Strictly parses a JSON response of shape {"answer": <scalar>}.
-    Returns: (extracted_value, used_strict_json, parse_warning_or_error)
+    Strictly enforces JSON-only responses with exact schema {"answer": <scalar>}:
+      - Rejects plain-text responses (no fallback to unformatted prose)
+      - Rejects JSON objects with missing or extra keys (must have exact key set {"answer"})
+      - Rejects booleans, nulls, lists, and nested objects
+    Returns: (raw_scalar_value, is_strict_json_valid, format_error_reason)
     """
     if not raw_text or not raw_text.strip():
-        return "", False, "Empty model output"
+        return None, False, "Empty model output"
 
     cleaned = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL).strip()
 
-    # Unwrap ```json ... ``` fences if present
-    fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    fence_match = re.fullmatch(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, flags=re.DOTALL | re.IGNORECASE)
     candidate_json = fence_match.group(1).strip() if fence_match else cleaned
 
-    # Attempt direct JSON object parse or extract first balanced {...} object
-    json_obj = None
-    if candidate_json.startswith("{") and candidate_json.endswith("}"):
-        try:
-            json_obj = json.loads(candidate_json)
-        except json.JSONDecodeError:
-            json_obj = None
-    else:
-        brace_match = re.search(r"\{[^{}]*\"answer\"[^{}]*\}", candidate_json, flags=re.DOTALL)
-        if brace_match:
-            try:
-                json_obj = json.loads(brace_match.group(0))
-            except json.JSONDecodeError:
-                json_obj = None
+    if not (candidate_json.startswith("{") and candidate_json.endswith("}")):
+        return None, False, "Non-JSON response rejected (expected strict JSON object)"
 
-    if isinstance(json_obj, dict):
-        if "answer" not in json_obj:
-            return "", False, "JSON object missing required 'answer' key"
-        val = json_obj["answer"]
-        if isinstance(val, (dict, list)) or val is None:
-            return "", False, "JSON 'answer' must be a scalar string or integer"
-        return str(val).strip(), True, None
+    try:
+        json_obj = json.loads(candidate_json)
+    except json.JSONDecodeError as exc:
+        return None, False, f"Malformed JSON syntax: {exc.msg}"
 
-    # Fallback: plain scalar text (when a model ignores JSON instruction)
-    return cleaned, False, "Non-JSON plain text fallback"
+    if not isinstance(json_obj, dict):
+        return None, False, "JSON root must be an object"
+
+    keys = set(json_obj.keys())
+    if keys != {"answer"}:
+        return None, False, f"Invalid JSON keys {sorted(keys)} (expected exact single key ['answer'])"
+
+    val = json_obj["answer"]
+    if isinstance(val, bool) or val is None or isinstance(val, (dict, list)):
+        return None, False, f"Invalid scalar type '{type(val).__name__}' for 'answer'"
+
+    return val, True, None
 
 
 def normalize_answer(text: str, answer_type: str) -> tuple[str, bool, str | None]:
     """
-    Parses strict JSON first, then normalizes the scalar answer by type.
+    Parses strict single-key JSON first, then validates scalar value by answer_type:
+      - integer: value must be an int or pure integer string with zero explanatory text
+        and exactly ONE numeric occurrence (rejects "5 and 5" or "5 or 7").
+      - exact_string: non-empty scalar string normalized for case and outer punctuation.
     Returns: (normalized_answer, parsed_strict_json, format_issue)
     """
-    extracted, used_json, parse_note = parse_strict_json_answer(text)
-    if not extracted:
-        return "", used_json, parse_note
+    scalar_val, used_json, parse_err = parse_strict_json_answer(text)
+    if not used_json or scalar_val is None:
+        return "", False, parse_err
 
     if answer_type == "integer":
-        no_commas = re.sub(r"(?<=\d),(?=\d)", "", extracted)
-        matches = re.findall(r"-?\d+", no_commas)
-        if len(set(matches)) != 1:
-            return "", used_json, f"Ambiguous or missing integer in '{extracted}'"
-        return matches[0], used_json, None
+        if isinstance(scalar_val, int):
+            return str(scalar_val), True, None
+        if isinstance(scalar_val, float):
+            if scalar_val.is_integer():
+                return str(int(scalar_val)), True, None
+            return "", True, f"Non-integer float '{scalar_val}' rejected"
 
-    norm_str = re.sub(r"[^\w\s-]", "", extracted).strip().lower()
+        s = str(scalar_val).strip()
+        no_commas = re.sub(r"(?<=\d),(?=\d)", "", s)
+        if not re.fullmatch(r"-?\d+", no_commas):
+            all_nums = re.findall(r"-?\d+", no_commas)
+            if len(all_nums) > 1:
+                return "", True, f"Repeated or conflicting numbers ({all_nums}) in '{s}'"
+            return "", True, f"Non-integer text '{s}' rejected for integer task"
+        return no_commas, True, None
+
+    norm_str = re.sub(r"[^\w\s-]", "", str(scalar_val)).strip().lower()
     if not norm_str:
-        return "", used_json, "Empty string after normalization"
-    return norm_str, used_json, None
+        return "", True, "Empty string after normalization"
+    return norm_str, True, None
 
 
 def grade_response(predicted_raw: str, ground_truth: str, answer_type: str) -> tuple[bool, str, bool, str | None]:
     """
-    Compares parsed & normalized AI prediction against verified ground truth.
+    Compares strictly parsed & normalized AI prediction against verified ground truth.
     Returns: (passed, normalized_pred, parsed_strict_json, format_issue)
     """
     pred_norm, used_json, format_issue = normalize_answer(predicted_raw, answer_type)
-    gt_norm, _, _ = normalize_answer(ground_truth, answer_type)
     if not pred_norm:
         return False, "", used_json, format_issue
+
+    if answer_type == "integer":
+        gt_norm = re.sub(r"(?<=\d),(?=\d)", "", str(ground_truth).strip())
+    else:
+        gt_norm = re.sub(r"[^\w\s-]", "", str(ground_truth)).strip().lower()
+
     return pred_norm == gt_norm, pred_norm, used_json, None
 
 
@@ -133,28 +148,27 @@ def classify_outcome(
     passed: bool,
     predicted_raw: str,
     predicted_norm: str,
+    format_issue: str | None = None,
     error_info: dict | None = None,
 ) -> tuple[str, str | None]:
     """
-    Separates infrastructure/API failures from genuine model evaluation outcomes:
-      - outcome_group: 'api_failure' | 'model_correct' | 'model_mistake'
+    Separates infrastructure/identity failures, formatting compliance failures, and visual reasoning errors:
+      - outcome_group: 'api_failure' | 'format_failure' | 'model_correct' | 'model_mistake'
       - failure_reason: specific subcategory when not passed
     """
     if error_info:
         return "api_failure", error_info.get("category", "API error")
     if passed:
         return "model_correct", None
-    if not predicted_raw or not predicted_raw.strip():
-        return "model_mistake", "Empty model response"
-    if not predicted_norm:
-        return "model_mistake", "Invalid / unparseable answer format"
+    if format_issue or not predicted_norm:
+        return "format_failure", format_issue or "Invalid answer format"
     return "model_mistake", "Wrong answer value"
 
 
 def detect_provider(model_name: str, provider: str | None = None) -> str:
     """
-    Strictly resolves provider selection across ('auto', 'gemini', 'openrouter', 'groq').
-    Explicit provider selections ('gemini', 'openrouter', 'groq') are NEVER silently overridden.
+    Strictly resolves provider selection across ('auto', 'gemini', 'groq').
+    Explicit provider selections ('gemini', 'groq') are NEVER silently overridden.
     """
     if provider is not None:
         normalized_p = provider.strip().lower()
@@ -164,12 +178,8 @@ def detect_provider(model_name: str, provider: str | None = None) -> str:
             return normalized_p
 
     m = model_name.strip().lower()
-    if m.startswith("groq/"):
+    if m.startswith("groq/") or "/" in m:
         return "groq"
-    if m.endswith(":free") or m.startswith("openrouter/"):
-        return "openrouter"
-    if "/" in m:
-        return "openrouter"
     return "gemini"
 
 
@@ -181,26 +191,78 @@ def _strip_provider_prefix(model_name: str, provider: str) -> str:
 
 def verify_model_identity(requested_model: str, returned_model: str | None) -> tuple[str, bool]:
     """
-    Verifies whether the API returned the requested model ID or silently substituted another model.
-    Returns: (resolved_returned_model, is_exact_or_versioned_match)
+    Strictly verifies whether the API returned the requested model ID.
+    Never substitutes requested_model when returned_model is missing; returns ('UNKNOWN', False).
     """
     req_clean = _strip_provider_prefix(requested_model.strip(), "groq").lower()
-    if req_clean.endswith(":free"):
-        req_clean = req_clean[:-5]
-    ret_raw = (returned_model or "").strip()
-    if not ret_raw:
-        return "UNKNOWN", False
-    ret_clean = ret_raw.lower()
-    if ret_clean.endswith(":free"):
-        ret_clean = ret_clean[:-5]
 
-    # Match exact ID or dated/versioned snapshot suffix (e.g., gemini-3.5-flash-lite -> gemini-3.5-flash-lite-001)
+    ret_raw = (returned_model or "").strip()
+    if not ret_raw or ret_raw.upper() == "UNKNOWN":
+        return "UNKNOWN", False
+
+    ret_clean = ret_raw.lower()
     matched = (ret_clean == req_clean) or ret_clean.startswith(req_clean + "-") or req_clean.endswith("/" + ret_clean)
     return ret_raw, matched
 
 
+def verify_live_provider_credentials_and_model(
+    model_name: str, provider: str = "auto", timeout_sec: float = 15.0
+) -> dict:
+    """
+    Pre-flight check for live evaluation:
+      1. Verifies the required API key (GEMINI_API_KEY or GROQ_API_KEY) is set.
+      2. Queries the provider's model registry endpoint to verify the model is available.
+    Raises RuntimeError with an actionable message if live evaluation cannot proceed.
+    """
+    resolved = detect_provider(model_name, provider)
+
+    if resolved == "gemini":
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            raise RuntimeError("Live evaluation aborted: GEMINI_API_KEY environment variable is not set.")
+        client = genai.Client(api_key=api_key, http_options={"timeout": int(timeout_sec * 1000)})
+        try:
+            info = client.models.get(model=model_name)
+            return {
+                "provider": "gemini",
+                "model_requested": model_name,
+                "registry_model_name": getattr(info, "name", model_name),
+                "available": True,
+            }
+        except Exception as exc:
+            raise RuntimeError(f"Live Gemini model '{model_name}' unavailable or invalid API key: {exc}") from exc
+
+    if resolved == "groq":
+        api_key = os.environ.get("GROQ_API_KEY")
+        if not api_key:
+            raise RuntimeError("Live evaluation aborted: GROQ_API_KEY environment variable is not set.")
+        api_model = _strip_provider_prefix(model_name, "groq")
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/models",
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "VisualTaskFactory/1.0"},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            ids = {m.get("id") for m in payload.get("data", []) if isinstance(m, dict)}
+            if ids and api_model not in ids:
+                raise RuntimeError(f"Live Groq model '{api_model}' not found in Groq model catalog: {sorted(ids)}")
+            return {
+                "provider": "groq",
+                "model_requested": model_name,
+                "registry_model_name": api_model,
+                "available": True,
+            }
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            raise RuntimeError(f"Live Groq pre-flight check failed: {exc}") from exc
+
+    raise ValueError(f"Unsupported provider: {resolved}")
+
+
 def _is_transient_error(exc: Exception) -> tuple[bool, str, int | None]:
-    """Classifies an exception into (is_retryable, error_category, http_status_code)."""
     if isinstance(exc, urllib.error.HTTPError):
         code = exc.code
         if code in TRANSIENT_HTTP_CODES:
@@ -235,11 +297,6 @@ def _post_json_with_retry(
     max_retries: int = 3,
     backoff_base_sec: float = 1.5,
 ) -> tuple[dict, float, int]:
-    """
-    Executes an HTTP JSON POST with strict per-attempt timeout and exponential backoff + jitter
-    for transient errors; fails immediately on permanent client/auth errors.
-    Returns: (parsed_json_response, total_latency_ms, attempts_used)
-    """
     body = json.dumps(payload).encode("utf-8")
     last_exc: Exception | None = None
 
@@ -270,7 +327,7 @@ def query_gemini(
     timeout_sec: float = 30.0,
     max_retries: int = 3,
 ) -> dict:
-    """Adapter 1: Google Gemini Vision API with strict JSON mode, timeout, retry & model identity verification."""
+    """Adapter 1: Google Gemini Vision API with strict JSON mode, timeout, retry & strict model identity check."""
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY environment variable is not set.")
@@ -294,7 +351,7 @@ def query_gemini(
             )
             latency_ms = round((time.perf_counter() - t0) * 1000, 1)
             usage = getattr(resp, "usage_metadata", None)
-            returned_raw = getattr(resp, "model_version", None) or model_name
+            returned_raw = getattr(resp, "model_version", None)
             returned_id, id_matched = verify_model_identity(model_name, returned_raw)
             return {
                 "provider": "gemini",
@@ -321,74 +378,14 @@ def query_gemini(
     raise last_err
 
 
-def query_openrouter(
-    image_path: str,
-    question: str,
-    model_name: str = "openrouter/free",
-    timeout_sec: float = 30.0,
-    max_retries: int = 3,
-) -> dict:
-    """Adapter 2: Genuine OpenRouter Multimodal API with strict JSON instruction, timeout, retry & identity check."""
-    api_key = os.environ.get("OPENROUTER_API_KEY")
-    if not api_key:
-        raise RuntimeError("OPENROUTER_API_KEY environment variable is not set.")
-
-    b64 = _encode_image_b64(image_path)
-    payload = {
-        "model": model_name,
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": build_strict_json_prompt(question)},
-                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
-                ],
-            }
-        ],
-        "max_tokens": 96,
-        "temperature": 0,
-    }
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://github.com/krishmishra139-svg/visual-task-factory",
-        "X-Title": "Visual Task Factory Benchmark",
-    }
-
-    data, latency_ms, attempts = _post_json_with_retry(
-        "https://openrouter.ai/api/v1/chat/completions",
-        payload=payload,
-        headers=headers,
-        timeout_sec=timeout_sec,
-        max_retries=max_retries,
-    )
-    text = data["choices"][0]["message"]["content"].strip()
-    usage = data.get("usage", {})
-    returned_id, id_matched = verify_model_identity(model_name, data.get("model"))
-    return {
-        "provider": "openrouter",
-        "model_requested": model_name,
-        "model_returned": returned_id,
-        "model_identity_verified": id_matched,
-        "attempts": attempts,
-        "text": text,
-        "latency_ms": latency_ms,
-        "token_usage": {
-            "input_tokens": usage.get("prompt_tokens"),
-            "output_tokens": usage.get("completion_tokens"),
-        },
-        "error": None,
-    }
-
-
 def query_groq(
     image_path: str,
     question: str,
-    model_name: str = "qwen/qwen3.8-27b",
+    model_name: str = "meta-llama/llama-4-scout-17b-16e-instruct",
     timeout_sec: float = 30.0,
     max_retries: int = 3,
 ) -> dict:
-    """Adapter 3: Genuine Groq Cloud Multimodal API with strict JSON instruction, timeout, retry & identity check."""
+    """Adapter 2: Genuine Groq Cloud Multimodal API with strict JSON instruction, timeout, retry & identity check."""
     api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
         raise RuntimeError("GROQ_API_KEY environment variable is not set.")
@@ -449,19 +446,17 @@ def query_multimodal_model(
     timeout_sec: float = 30.0,
     max_retries: int = 3,
 ) -> dict:
-    """Unified provider dispatcher enforcing explicit routing, timeouts, retries, and identity checks."""
+    """Unified provider dispatcher enforcing explicit routing between Google Gemini and Groq Cloud."""
     resolved = detect_provider(model_name, provider)
     if resolved == "gemini":
         return query_gemini(image_path, question, model_name=model_name, timeout_sec=timeout_sec, max_retries=max_retries)
-    if resolved == "openrouter":
-        return query_openrouter(image_path, question, model_name=model_name, timeout_sec=timeout_sec, max_retries=max_retries)
     if resolved == "groq":
         return query_groq(image_path, question, model_name=model_name, timeout_sec=timeout_sec, max_retries=max_retries)
     raise ValueError(f"Unrecognized resolved provider: {resolved}")
 
 
-def simulate_model_response(task: dict, model_name: str = "simulated-vision-baseline") -> dict:
-    """Offline deterministic baseline simulator emitting strict JSON responses."""
+def simulate_model_response(task: dict, model_name: str = "offline-simulated-baseline") -> dict:
+    """Offline deterministic baseline simulator emitting strict single-key JSON responses."""
     rng = random.Random(f"{task['task_id']}:{model_name}")
     base_prob = {"easy": 0.94, "medium": 0.81, "hard": 0.66}[task["difficulty"]]
     type_offset = {"bar_chart": 0.03, "shape_counting": -0.02, "table_lookup": -0.01}.get(task["task_type"], 0.0)
@@ -471,19 +466,19 @@ def simulate_model_response(task: dict, model_name: str = "simulated-vision-base
     tokens = {"input_tokens": rng.randint(420, 680), "output_tokens": rng.randint(6, 12)}
 
     if rng.random() < acc_prob:
-        ans = task["ground_truth"]
+        ans = int(task["ground_truth"]) if task["answer_type"] == "integer" else task["ground_truth"]
     elif task["answer_type"] == "integer":
         gt_int = int(task["ground_truth"])
-        ans = str(max(0, gt_int + rng.choice([-2, -1, 1, 2])))
+        ans = max(0, gt_int + rng.choice([-2, -1, 1, 2]))
     else:
         labels = task.get("metadata", {}).get("labels", ["Alpha", "Beta"])
         wrong_choices = [lbl for lbl in labels if lbl != task["ground_truth"]]
         ans = rng.choice(wrong_choices) if wrong_choices else "Unknown"
 
     return {
-        "provider": "simulated",
+        "provider": "offline_simulation",
         "model_requested": model_name,
-        "model_returned": model_name,
+        "model_returned": "OFFLINE_SIMULATED_BASELINE",
         "model_identity_verified": True,
         "attempts": 1,
         "text": json.dumps({"answer": ans}),
@@ -501,33 +496,57 @@ def evaluate_dataset(
     dry_run: bool = False,
     timeout_sec: float = 30.0,
     max_retries: int = 3,
+    auto_generate_count: int = 9,
+    verify_registry: bool = True,
 ) -> dict:
     """
     Reproducible, reliability-hardened evaluation loop:
-      - Gates every task with independent visual validation (validate_single_task)
-      - Enforces strict provider routing, timeout, retries & model identity verification
-      - Parses strict JSON outputs
-      - Separates API infrastructure failures from genuine model mistakes
-      - Emits SHA-256 manifest fingerprint & reproducible execution metadata
+      - Auto-generates and visually validates the manifest if `manifest_path` does not exist yet
+      - In live mode (`dry_run=False`), verifies API credentials and model registry availability up front
+      - Enforces strict single-key JSON parsing (`{"answer": ...}`) and single-occurrence integer validation
+      - Quarantines unverified model identities so unverified model accuracy is never published
+      - Separates API/identity failures, formatting compliance failures, and visual reasoning mistakes
     """
-    manifest_sha256 = _compute_file_sha256(manifest_path)
-    with open(manifest_path, "r", encoding="utf-8") as f:
+    m_path = Path(manifest_path)
+    if not m_path.exists():
+        m_path.parent.mkdir(parents=True, exist_ok=True)
+        generate_dataset(count=auto_generate_count, difficulty="hard", output_dir=str(m_path.parent), seed=42)
+        validate_dataset(manifest_path=str(m_path), report_path=str(m_path.parent / "validation_report.json"))
+
+    preflight_info = None
+    if not dry_run:
+        if verify_registry:
+            preflight_info = verify_live_provider_credentials_and_model(
+                model_name=model_name, provider=provider, timeout_sec=min(15.0, timeout_sec)
+            )
+        else:
+            resolved_p = detect_provider(model_name, provider)
+            key_map = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY"}
+            if not os.environ.get(key_map[resolved_p]):
+                raise RuntimeError(f"Live evaluation aborted: {key_map[resolved_p]} is not set.")
+
+    manifest_sha256 = _compute_file_sha256(str(m_path))
+    with open(m_path, "r", encoding="utf-8") as f:
         tasks = json.load(f)
 
-    resolved_provider = detect_provider(model_name, provider) if not dry_run else "simulated"
+    resolved_provider = detect_provider(model_name, provider) if not dry_run else "offline_simulation"
+    evaluation_type = "OFFLINE_SIMULATED_BASELINE" if dry_run else "LIVE_FRONTIER_MODEL_EVALUATION"
     run_timestamp = datetime.now(timezone.utc).isoformat()
     run_id = f"eval_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}_{manifest_sha256[:8]}"
 
     results = []
     quarantined_invalid_tasks = []
+    unverified_identity_tasks = []
     by_type = {}
     by_difficulty = {}
     api_failure_breakdown = {}
+    format_failure_breakdown = {}
     model_mistake_breakdown = {}
     latencies = []
     total_input_tokens = 0
     total_output_tokens = 0
     api_error_count = 0
+    format_error_count = 0
     model_mistake_count = 0
     strict_json_compliant_count = 0
     identity_mismatch_count = 0
@@ -541,13 +560,13 @@ def evaluate_dataset(
 
         t_type = task["task_type"]
         diff = task["difficulty"]
-        by_type.setdefault(t_type, {"total": 0, "answered": 0, "api_errors": 0, "passed": 0})
+        by_type.setdefault(t_type, {"total": 0, "answered": 0, "api_errors": 0, "format_errors": 0, "passed": 0})
         by_type[t_type]["total"] += 1
-        by_difficulty.setdefault(diff, {"total": 0, "answered": 0, "api_errors": 0, "passed": 0})
+        by_difficulty.setdefault(diff, {"total": 0, "answered": 0, "api_errors": 0, "format_errors": 0, "passed": 0})
         by_difficulty[diff]["total"] += 1
 
         if dry_run:
-            call_res = simulate_model_response(task, model_name=model_name)
+            call_res = simulate_model_response(task, model_name="offline-simulated-baseline")
         else:
             try:
                 call_res = query_multimodal_model(
@@ -565,7 +584,7 @@ def evaluate_dataset(
                 call_res = {
                     "provider": resolved_provider,
                     "model_requested": model_name,
-                    "model_returned": "NONE_API_ERROR",
+                    "model_returned": "UNKNOWN",
                     "model_identity_verified": False,
                     "attempts": max_retries,
                     "text": "",
@@ -577,16 +596,31 @@ def evaluate_dataset(
                         "message": str(exc),
                     },
                 }
-            time.sleep(2.5 if resolved_provider in ("openrouter", "groq") else 0.4)
+            time.sleep(2.5 if resolved_provider == "groq" else 0.4)
 
         err_obj = call_res.get("error")
         if isinstance(err_obj, str):
             err_obj = {"category": "API_ERROR", "http_status": None, "message": err_obj}
 
+        returned_model_val = (call_res.get("model_returned") or "UNKNOWN").strip() or "UNKNOWN"
+        id_verified = bool(call_res.get("model_identity_verified", False)) and returned_model_val.upper() != "UNKNOWN"
+
+        if err_obj is None and not id_verified:
+            identity_mismatch_count += 1
+            unverified_identity_tasks.append({
+                "task_id": task["task_id"],
+                "model_requested": model_name,
+                "model_returned": returned_model_val,
+                "raw_output_discarded": call_res["text"],
+            })
+            err_obj = {
+                "category": "UNVERIFIED_MODEL_IDENTITY",
+                "http_status": None,
+                "message": f"Requested '{model_name}', but API returned unverified model '{returned_model_val}'",
+            }
+
         if err_obj is None:
-            returned_models.add(call_res["model_returned"])
-            if not call_res.get("model_identity_verified", True):
-                identity_mismatch_count += 1
+            returned_models.add(returned_model_val)
             latencies.append(call_res["latency_ms"])
             by_type[t_type]["answered"] += 1
             by_difficulty[diff]["answered"] += 1
@@ -609,7 +643,7 @@ def evaluate_dataset(
         else:
             passed, norm_pred, used_json, format_issue = False, "", False, None
 
-        outcome_group, failure_reason = classify_outcome(passed, call_res["text"], norm_pred, err_obj)
+        outcome_group, failure_reason = classify_outcome(passed, call_res["text"], norm_pred, format_issue, err_obj)
 
         if outcome_group == "model_correct":
             by_type[t_type]["passed"] += 1
@@ -617,6 +651,12 @@ def evaluate_dataset(
         elif outcome_group == "api_failure":
             cat = failure_reason or "API_ERROR"
             api_failure_breakdown[cat] = api_failure_breakdown.get(cat, 0) + 1
+        elif outcome_group == "format_failure":
+            format_error_count += 1
+            by_type[t_type]["format_errors"] += 1
+            by_difficulty[diff]["format_errors"] += 1
+            cat = failure_reason or "Invalid JSON answer format"
+            format_failure_breakdown[cat] = format_failure_breakdown.get(cat, 0) + 1
         elif outcome_group == "model_mistake":
             model_mistake_count += 1
             cat = failure_reason or "Wrong answer value"
@@ -629,8 +669,8 @@ def evaluate_dataset(
             "provider_requested": provider,
             "provider": call_res["provider"],
             "model_requested": call_res.get("model_requested", model_name),
-            "model_returned": call_res.get("model_returned", model_name),
-            "model_identity_verified": call_res.get("model_identity_verified", True),
+            "model_returned": returned_model_val,
+            "model_identity_verified": id_verified,
             "attempts": call_res.get("attempts", 1),
             "question": task["question"],
             "ground_truth": task["ground_truth"],
@@ -651,32 +691,38 @@ def evaluate_dataset(
     answered_count = total - api_error_count
     passed_count = sum(1 for r in results if r["passed"])
 
-    # Separate accuracy on valid answered responses vs. end-to-end across all tasks
-    answered_accuracy = round((passed_count / answered_count) * 100, 2) if answered_count else 0.0
-    answered_ci = wilson_confidence_interval(passed_count, answered_count)
+    identity_status = (
+        "OFFLINE_SIMULATION"
+        if dry_run
+        else ("VERIFIED" if answered_count > 0 else "UNVERIFIED_QUARANTINED")
+    )
+    verified_model_accuracy = round((passed_count / answered_count) * 100, 2) if answered_count else None
+    verified_model_ci = wilson_confidence_interval(passed_count, answered_count) if answered_count else None
     end_to_end_accuracy = round((passed_count / total) * 100, 2) if total else 0.0
     end_to_end_ci = wilson_confidence_interval(passed_count, total)
     avg_latency = round(sum(latencies) / len(latencies), 1) if latencies else 0.0
 
     for stats in by_type.values():
-        stats["answered_accuracy_pct"] = round((stats["passed"] / stats["answered"]) * 100, 2) if stats["answered"] else 0.0
-        stats["answered_ci_95_pct"] = wilson_confidence_interval(stats["passed"], stats["answered"])
+        stats["answered_accuracy_pct"] = round((stats["passed"] / stats["answered"]) * 100, 2) if stats["answered"] else None
+        stats["answered_ci_95_pct"] = wilson_confidence_interval(stats["passed"], stats["answered"]) if stats["answered"] else None
         stats["accuracy_pct"] = round((stats["passed"] / stats["total"]) * 100, 2) if stats["total"] else 0.0
         stats["ci_95_pct"] = wilson_confidence_interval(stats["passed"], stats["total"])
 
     for stats in by_difficulty.values():
-        stats["answered_accuracy_pct"] = round((stats["passed"] / stats["answered"]) * 100, 2) if stats["answered"] else 0.0
-        stats["answered_ci_95_pct"] = wilson_confidence_interval(stats["passed"], stats["answered"])
+        stats["answered_accuracy_pct"] = round((stats["passed"] / stats["answered"]) * 100, 2) if stats["answered"] else None
+        stats["answered_ci_95_pct"] = wilson_confidence_interval(stats["passed"], stats["answered"]) if stats["answered"] else None
         stats["accuracy_pct"] = round((stats["passed"] / stats["total"]) * 100, 2) if stats["total"] else 0.0
         stats["ci_95_pct"] = wilson_confidence_interval(stats["passed"], stats["total"])
 
     report = {
+        "evaluation_type": evaluation_type,
         "reproducibility_metadata": {
             "run_id": run_id,
             "utc_timestamp": run_timestamp,
-            "manifest_path": manifest_path,
+            "manifest_path": str(m_path),
             "manifest_sha256": manifest_sha256,
-            "mode": "dry_run" if dry_run else "live_api",
+            "mode": "offline_simulation" if dry_run else "live_api",
+            "preflight_registry_check": preflight_info,
             "timeout_sec": timeout_sec,
             "max_retries": max_retries,
             "temperature": 0.0,
@@ -684,9 +730,11 @@ def evaluate_dataset(
         },
         "provider_requested": provider,
         "provider": resolved_provider,
-        "model_requested": model_name,
+        "model_requested": "offline-simulated-baseline" if dry_run else model_name,
         "models_returned_by_api": sorted(returned_models),
+        "model_identity_status": identity_status,
         "model_identity_mismatches": identity_mismatch_count,
+        "unverified_identity_tasks": unverified_identity_tasks,
         "strict_json_compliance_pct": round((strict_json_compliant_count / answered_count) * 100, 2) if answered_count else 0.0,
         "sample_tier": "large_scale_benchmark" if total >= 100 else "bounded_smoke_benchmark",
         "total_tasks": total,
@@ -695,16 +743,20 @@ def evaluate_dataset(
         "reliability_summary": {
             "valid_model_responses": answered_count,
             "model_correct": passed_count,
-            "model_mistakes": model_mistake_count,
-            "api_failures": api_error_count,
-            "answered_only_accuracy_pct": answered_accuracy,
-            "answered_only_ci_95_pct": answered_ci,
+            "model_visual_mistakes": model_mistake_count,
+            "format_compliance_failures": format_error_count,
+            "api_or_identity_failures": api_error_count,
+            "answered_only_accuracy_pct": verified_model_accuracy if verified_model_accuracy is not None else 0.0,
+            "answered_only_ci_95_pct": verified_model_ci if verified_model_ci is not None else [0.0, 0.0],
+            "verified_model_accuracy_pct": verified_model_accuracy,
+            "verified_model_ci_95_pct": verified_model_ci,
             "end_to_end_accuracy_pct": end_to_end_accuracy,
             "end_to_end_ci_95_pct": end_to_end_ci,
         },
         "passed_tasks": passed_count,
         "failed_tasks": total - passed_count,
         "api_errors": api_error_count,
+        "format_errors": format_error_count,
         "overall_accuracy_pct": end_to_end_accuracy,
         "overall_ci_95_pct": end_to_end_ci,
         "avg_latency_ms": avg_latency,
@@ -712,6 +764,7 @@ def evaluate_dataset(
         "accuracy_by_task_type": by_type,
         "accuracy_by_difficulty": by_difficulty,
         "api_failure_analysis": api_failure_breakdown,
+        "format_failure_analysis": format_failure_breakdown,
         "model_mistake_analysis": model_mistake_breakdown,
         "detailed_results": results,
     }
@@ -730,7 +783,7 @@ def evaluate_multiseed(
     hard_per_seed: int = 90,
     output_dir: str = "multiseed_benchmark",
     report_path: str = "submission_artifacts/multiseed_statistical_report.json",
-    model_name: str = "simulated-vision-baseline",
+    model_name: str = "offline-simulated-baseline",
     dry_run: bool = True,
 ) -> dict:
     """Runs multi-seed statistical validation (default: 3 seeds x 200 tasks = 600 tasks) with mean, SD & 95% CIs."""
@@ -808,9 +861,9 @@ def evaluate_multiseed(
         }
 
     summary = {
+        "evaluation_type": "OFFLINE_SIMULATED_MULTISEED_STATISTICAL_VALIDATION" if dry_run else "LIVE_MULTISEED_EVALUATION",
         "utc_timestamp": datetime.now(timezone.utc).isoformat(),
-        "model_evaluated": model_name,
-        "mode": "dry_run_statistical_baseline" if dry_run else "live_api",
+        "model_evaluated": "offline-simulated-baseline" if dry_run else model_name,
         "seeds": target_seeds,
         "tasks_per_seed": easy_per_seed + medium_per_seed + hard_per_seed,
         "total_tasks_evaluated": agg_total,
@@ -830,18 +883,25 @@ def evaluate_multiseed(
 
 
 def compare_models(
-    manifest_path: str = "generated_tasks/manifest.json",
+    manifest_path: str = "live_multi_model/manifest.json",
     models: list[str] | None = None,
-    comparison_path: str = "generated_tasks/model_comparison.json",
+    comparison_path: str = "submission_artifacts/live_cross_family_comparison.json",
     dry_run: bool = False,
     timeout_sec: float = 30.0,
     max_retries: int = 3,
+    auto_generate_count: int = 6,
+    verify_registry: bool = True,
 ) -> dict:
-    """Runs identical images and questions across Google Gemini, OpenRouter, and Groq models."""
+    """Runs identical images and questions across Google Gemini and Groq Cloud models; omits unverified accuracies."""
+    m_path = Path(manifest_path)
+    if not m_path.exists():
+        m_path.parent.mkdir(parents=True, exist_ok=True)
+        generate_dataset(count=auto_generate_count, difficulty="hard", output_dir=str(m_path.parent), seed=77)
+        validate_dataset(manifest_path=str(m_path), report_path=str(m_path.parent / "validation_report.json"))
+
     target_models = models or [
         "gemini-3.5-flash-lite",
-        "openrouter/free",
-        "groq/qwen/qwen3.8-27b",
+        "groq/meta-llama/llama-4-scout-17b-16e-instruct",
     ]
     leaderboard = []
 
@@ -849,42 +909,49 @@ def compare_models(
         safe_name = re.sub(r"[^a-zA-Z0-9_-]", "_", m)
         per_model_report = Path(comparison_path).parent / f"eval_{safe_name}.json"
         rep = evaluate_dataset(
-            manifest_path=manifest_path,
+            manifest_path=str(m_path),
             report_path=str(per_model_report),
             model_name=m,
             provider="auto",
             dry_run=dry_run,
             timeout_sec=timeout_sec,
             max_retries=max_retries,
+            verify_registry=verify_registry,
         )
         rel = rep["reliability_summary"]
+        is_verified = rep["model_identity_status"] in ("VERIFIED", "OFFLINE_SIMULATION")
         leaderboard.append({
             "run_id": rep["reproducibility_metadata"]["run_id"],
             "manifest_sha256": rep["reproducibility_metadata"]["manifest_sha256"],
             "provider": rep["provider"],
             "model_requested": rep["model_requested"],
             "models_returned_by_api": rep["models_returned_by_api"],
+            "model_identity_status": rep["model_identity_status"],
             "model_identity_mismatches": rep["model_identity_mismatches"],
             "strict_json_compliance_pct": rep["strict_json_compliance_pct"],
             "sample_tier": rep["sample_tier"],
-            "answered_only_accuracy_pct": rel["answered_only_accuracy_pct"],
-            "answered_only_ci_95_pct": rel["answered_only_ci_95_pct"],
-            "end_to_end_accuracy_pct": rel["end_to_end_accuracy_pct"],
-            "end_to_end_ci_95_pct": rel["end_to_end_ci_95_pct"],
+            "verified_model_accuracy_pct": rel["verified_model_accuracy_pct"] if is_verified else None,
+            "verified_model_ci_95_pct": rel["verified_model_ci_95_pct"] if is_verified else None,
+            "answered_only_accuracy_pct": rel["answered_only_accuracy_pct"] if is_verified else None,
+            "answered_only_ci_95_pct": rel["answered_only_ci_95_pct"] if is_verified else None,
+            "end_to_end_accuracy_pct": rel["end_to_end_accuracy_pct"] if is_verified else None,
+            "end_to_end_ci_95_pct": rel["end_to_end_ci_95_pct"] if is_verified else None,
             "passed": f"{rel['model_correct']}/{rep['total_tasks']}",
-            "model_mistakes": rel["model_mistakes"],
-            "api_failures": rel["api_failures"],
+            "model_visual_mistakes": rel["model_visual_mistakes"],
+            "format_compliance_failures": rel["format_compliance_failures"],
+            "api_or_identity_failures": rel["api_or_identity_failures"],
             "quarantined_count": rep["quarantined_count"],
             "avg_latency_ms": rep["avg_latency_ms"],
             "total_tokens": rep["total_token_usage"],
-            "accuracy_by_task_type": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_task_type"].items()},
-            "accuracy_by_difficulty": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_difficulty"].items()},
+            "accuracy_by_task_type": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_task_type"].items()} if is_verified else None,
+            "accuracy_by_difficulty": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_difficulty"].items()} if is_verified else None,
         })
 
     summary = {
+        "evaluation_type": "OFFLINE_SIMULATED_COMPARISON" if dry_run else "LIVE_CROSS_PROVIDER_FRONTIER_COMPARISON",
         "utc_timestamp": datetime.now(timezone.utc).isoformat(),
-        "manifest_used": manifest_path,
-        "manifest_sha256": _compute_file_sha256(manifest_path),
+        "manifest_used": str(m_path),
+        "manifest_sha256": _compute_file_sha256(str(m_path)),
         "models_compared": leaderboard,
     }
     Path(comparison_path).parent.mkdir(parents=True, exist_ok=True)

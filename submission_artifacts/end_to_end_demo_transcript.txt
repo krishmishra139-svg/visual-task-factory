@@ -1,12 +1,12 @@
 ﻿**********************
 Windows PowerShell transcript start
-Start time: 20261204023123
+Start time: 20261204131614
 Username: KRISHNA\krish
 RunAs User: KRISHNA\krish
 Configuration Name: 
 Machine: KRISHNA (Microsoft Windows NT 10.0.26300.0)
 Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -File .\reproduce.ps1
-Process ID: 2116
+Process ID: 3112
 PSVersion: 5.1.26100.10068
 PSEdition: Desktop
 PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.10068
@@ -18,9 +18,29 @@ SerializationVersion: 1.1.0.1
 **********************
 Transcript started, output file is submission_artifacts\end_to_end_demo_transcript.txt
 === Visual Task Factory: Full Reproducible Pipeline ===
-
-
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import subprocess, pathlib; p = subprocess.run(['pytest', '-v'], capture_output=True, text=True); out = p.stdout + p.stderr; print(out); pathlib.Path('sub
+mission_artifacts/validation_test_log.txt').write_text(out, encoding='utf-8'); raise SystemExit(p.returncode)
+                                    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\krish\AppData\Local\Programs\Python\Python314\Lib\subprocess.py", line 557, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\krish\AppData\Local\Programs\Python\Python314\Lib\subprocess.py", line 1221, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\krish\AppData\Local\Programs\Python\Python314\Lib\subprocess.py", line 1662, in _communicate
+    self.stdout_thread.join(self._remaining_time(endtime))
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\krish\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1134, in join
+    self._os_thread_handle.join(timeout)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+KeyboardInterrupt
+PS>TerminatingError(): "The pipeline has been stopped."
+>> TerminatingError(): "The pipeline has been stopped."
+>> $global:?
+True
 **********************
 Windows PowerShell transcript end
-End time: 20261204025652
+End time: 20261204131626
 **********************

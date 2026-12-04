@@ -3,7 +3,8 @@ import json
 import math
 import re
 from pathlib import Path
-from PIL import Image, ImageDraw, UnidentifiedImageError
+import matplotlib
+from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 from generator import (
     DIFFICULTY_SHAPE_SPECS,
     PALETTE_HARD_CLUTTER,
@@ -12,6 +13,95 @@ from generator import (
     compute_scene_visibility,
     generate_dataset,
 )
+
+
+def _crop_ink_bbox(gray_img: Image.Image, threshold: int = 200) -> Image.Image | None:
+    """
+    Ignores full-width/full-height border lines, crops tightly around interior glyph ink (< threshold),
+    and resizes to a normalized 24x24 mask.
+    """
+    w, h = gray_img.size
+    px = gray_img.load()
+
+    valid_rows = [y for y in range(h) if sum(1 for x in range(w) if px[x, y] < threshold) < w * 0.75]
+    valid_cols = [x for x in range(w) if sum(1 for y in range(h) if px[x, y] < threshold) < h * 0.75]
+    if not valid_rows or not valid_cols:
+        return None
+
+    xs, ys = [], []
+    for y in valid_rows:
+        for x in valid_cols:
+            if px[x, y] < threshold:
+                xs.append(x)
+                ys.append(y)
+    if not xs or not ys:
+        return None
+
+    cropped = gray_img.crop((min(xs), min(ys), max(xs) + 1, max(ys) + 1))
+    return cropped.resize((24, 24), Image.Resampling.BILINEAR)
+
+
+def _render_text_template(text: str, rotation_deg: float = 0.0, bold: bool = False) -> Image.Image | None:
+    """Renders reference glyph bitmap using Matplotlib's DejaVuSans font for visual OCR comparison."""
+    font_file = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+    font_path = Path(matplotlib.get_data_path()) / "fonts" / "ttf" / font_file
+    font = ImageFont.truetype(str(font_path), size=16)
+
+    canvas = Image.new("L", (260, 90), 255)
+    draw = ImageDraw.Draw(canvas)
+    draw.text((20, 20), str(text), fill=0, font=font)
+    if rotation_deg != 0.0:
+        canvas = canvas.rotate(rotation_deg, expand=True, fillcolor=255)
+    return _crop_ink_bbox(canvas, threshold=215)
+
+
+def _template_similarity(crop_24: Image.Image | None, tmpl_24: Image.Image | None) -> float:
+    """Computes normalized cosine similarity between two 24x24 glyph ink masks."""
+    if crop_24 is None or tmpl_24 is None:
+        return 0.0
+    p1 = crop_24.load()
+    p2 = tmpl_24.load()
+    dot = 0.0
+    norm1 = 0.0
+    norm2 = 0.0
+    for y in range(24):
+        for x in range(24):
+            ink1 = max(0.0, (255.0 - p1[x, y]) / 255.0)
+            ink2 = max(0.0, (255.0 - p2[x, y]) / 255.0)
+            dot += ink1 * ink2
+            norm1 += ink1 * ink1
+            norm2 += ink2 * ink2
+    denom = math.sqrt(norm1) * math.sqrt(norm2)
+    return (dot / denom) if denom > 0 else 0.0
+
+
+def ocr_match_candidate_from_crop(
+    region_gray: Image.Image,
+    candidates: list[str],
+    rotation_deg: float = 0.0,
+    bold: bool = False,
+    min_confidence: float = 0.25,
+) -> tuple[str | None, float]:
+    """
+    Independently recognizes which candidate string is rendered inside `region_gray`
+    by matching the cropped ink bitmap against rendered DejaVuSans templates.
+    """
+    obs_crop = _crop_ink_bbox(region_gray, threshold=200)
+    if obs_crop is None:
+        return None, 0.0
+
+    best_label = None
+    best_score = -1.0
+    for cand in candidates:
+        tmpl = _render_text_template(cand, rotation_deg=rotation_deg, bold=bold)
+        score = _template_similarity(obs_crop, tmpl)
+        if score > best_score:
+            best_score = score
+            best_label = cand
+
+    if best_score < min_confidence:
+        return None, round(best_score, 4)
+    return best_label, round(best_score, 4)
 
 
 def _color_distance(c1: tuple[int, int, int], c2: tuple[int, int, int]) -> float:
@@ -27,13 +117,7 @@ def _lookup_expected_rgb(color_name: str) -> tuple[int, int, int] | None:
 
 
 def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, list[dict], str]:
-    """
-    Independently validates a rendered shape_counting PNG:
-      1. Object bounds, visibility, and occlusion (recomputes layer pixel masks)
-      2. Object positions & rendered pixel colors (samples actual PNG pixels)
-      3. Image-to-question consistency (target color/shape in question matches scene)
-      4. Ground-truth count recomputed solely from visually verified objects
-    """
+    """Independently validates rendered shape_counting PNG pixels, occlusion, question & answer."""
     meta = task.get("metadata", {})
     diff = task.get("difficulty", "easy")
     spec = DIFFICULTY_SHAPE_SPECS.get(diff)
@@ -48,8 +132,6 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
         return False, [{"code": "EMPTY_SCENE_METADATA", "detail": "No objects recorded in metadata"}], ""
 
     reasons = []
-
-    # 1. Verify all bounding boxes lie cleanly inside canvas bounds
     for obj in objects:
         x0, y0, x1, y1 = obj["bbox"]
         if x0 < 0 or y0 < 0 or x1 >= width or y1 >= height or x1 <= x0 or y1 <= y0:
@@ -57,14 +139,11 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
                 "code": "OUT_OF_BOUNDS_POSITION",
                 "detail": f"{obj['object_id']} bbox {obj['bbox']} exceeds canvas ({width}x{height})",
             })
-
     if reasons:
         return False, reasons, ""
 
-    # 2. Independently recompute pixel-level occlusion and minimum visibility
     min_vis = spec["min_visibility_ratio"]
     rechecked = compute_scene_visibility(width, height, objects, min_visibility_ratio=min_vis)
-
     masks = [_shape_pixel_mask(width, height, obj["shape"], obj["bbox"]) for obj in rechecked]
     visually_verified_objects = []
 
@@ -76,7 +155,6 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
             })
             continue
 
-        # 3. Sample unoccluded interior pixels in the actual PNG to verify rendered color & presence
         own_pixels = masks[idx]
         occluding = set()
         for upper in range(idx + 1, len(rechecked)):
@@ -85,10 +163,7 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
 
         expected_rgb = _lookup_expected_rgb(obj["color"])
         if expected_rgb is None:
-            reasons.append({
-                "code": "UNKNOWN_OBJECT_COLOR",
-                "detail": f"{obj['object_id']} uses unknown color '{obj['color']}'",
-            })
+            reasons.append({"code": "UNKNOWN_OBJECT_COLOR", "detail": f"Unknown color '{obj['color']}'"})
             continue
 
         matching_px = sum(1 for (x, y) in visible_px if _color_distance(pixels[x, y], expected_rgb) < 45.0)
@@ -96,43 +171,25 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
         if pixel_match_ratio < 0.55:
             reasons.append({
                 "code": "PIXEL_COLOR_MISMATCH",
-                "detail": (
-                    f"{obj['object_id']} ({obj['color']} {obj['shape']}) only matched expected RGB "
-                    f"on {pixel_match_ratio:.1%} of visible pixels"
-                ),
+                "detail": f"{obj['object_id']} matched expected RGB on only {pixel_match_ratio:.1%} of visible pixels",
             })
         else:
             visually_verified_objects.append(obj)
 
-    # 4. Validate image-to-question consistency
     q_match = re.search(r"How many ([a-z]+) ([a-z]+)s are visible", task.get("question", ""), re.IGNORECASE)
     if not q_match:
-        reasons.append({
-            "code": "QUESTION_IMAGE_ENTITY_MISMATCH",
-            "detail": f"Could not parse target color/shape from question: '{task.get('question')}'",
-        })
+        reasons.append({"code": "QUESTION_IMAGE_ENTITY_MISMATCH", "detail": "Unparseable shape question"})
         return False, reasons, ""
 
-    q_color = q_match.group(1).lower()
-    q_shape = q_match.group(2).lower()
+    q_color, q_shape = q_match.group(1).lower(), q_match.group(2).lower()
     if q_color != meta.get("target_color") or q_shape != meta.get("target_shape"):
-        reasons.append({
-            "code": "QUESTION_IMAGE_ENTITY_MISMATCH",
-            "detail": (
-                f"Question asks for '{q_color} {q_shape}', metadata specifies "
-                f"'{meta.get('target_color')} {meta.get('target_shape')}'"
-            ),
-        })
+        reasons.append({"code": "QUESTION_IMAGE_ENTITY_MISMATCH", "detail": "Question entity != metadata target"})
 
-    # 5. Independently recompute ground-truth count from visually verified PNG objects
     recomputed_count = sum(
         1 for o in visually_verified_objects if o["color"] == q_color and o["shape"] == q_shape
     )
     if recomputed_count < 1:
-        reasons.append({
-            "code": "ZERO_VISIBLE_TARGETS",
-            "detail": f"No visually verified '{q_color} {q_shape}' found in rendered image",
-        })
+        reasons.append({"code": "ZERO_VISIBLE_TARGETS", "detail": f"No visible '{q_color} {q_shape}' found"})
 
     if str(recomputed_count) != str(task.get("ground_truth")):
         reasons.append({
@@ -146,75 +203,138 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
 def validate_bar_chart_visually(task: dict, img: Image.Image) -> tuple[bool, list[dict], str]:
     """
     Independently validates a rendered bar_chart PNG:
-      1. Extracts painted blue bar columns directly from PNG pixels and measures pixel heights
-      2. Verifies bar count and strictly monotonic rank alignment against metadata values
-      3. Verifies image-to-question consistency (highest vs. lowest) and recomputes ground truth
+      1. Extracts painted bar columns and measures actual pixel heights
+      2. OCR-reads x-axis category labels directly below each rendered bar column
+      3. Verifies bar-to-label association, bar height ranking, question consistency & ground truth
     """
     meta = task.get("metadata", {})
     labels = meta.get("labels", [])
     values = meta.get("values", [])
+    diff = task.get("difficulty", "medium")
     reasons = []
 
     if len(labels) != len(values) or len(values) < 2:
         return False, [{"code": "INVALID_CHART_METADATA", "detail": "Labels/values length mismatch"}], ""
 
     if len(values) != len(set(values)):
-        reasons.append({
-            "code": "CHART_VALUE_TIE",
-            "detail": f"Duplicate values present in chart: {values}",
-        })
+        reasons.append({"code": "CHART_VALUE_TIE", "detail": f"Duplicate values in chart: {values}"})
 
     rgb_img = img.convert("RGB")
+    gray_img = img.convert("L")
     w, h = rgb_img.size
     px = rgb_img.load()
     bar_targets = [(43, 108, 176), (49, 130, 206)]  # #2b6cb0 and #3182ce
 
     col_heights = []
+    col_bottoms = []
     for x in range(w):
-        blue_y = [
-            y for y in range(h)
-            if min(_color_distance(px[x, y], bt) for bt in bar_targets) < 35.0
-        ]
-        col_heights.append((max(blue_y) - min(blue_y) + 1) if len(blue_y) >= 8 else 0)
+        blue_y = [y for y in range(h) if min(_color_distance(px[x, y], bt) for bt in bar_targets) < 35.0]
+        if len(blue_y) >= 8:
+            col_heights.append(max(blue_y) - min(blue_y) + 1)
+            col_bottoms.append(max(blue_y))
+        else:
+            col_heights.append(0)
+            col_bottoms.append(0)
 
-    rendered_bar_heights = []
+    rendered_bars = []
     in_bar = False
-    current_slice = []
-    for ch in col_heights:
+    slice_x, slice_h, slice_bottom = [], [], []
+    for x, (ch, cb) in enumerate(zip(col_heights, col_bottoms)):
         if ch > 0:
             in_bar = True
-            current_slice.append(ch)
+            slice_x.append(x)
+            slice_h.append(ch)
+            slice_bottom.append(cb)
         elif in_bar:
-            if len(current_slice) >= 6:
-                rendered_bar_heights.append(max(current_slice))
-            current_slice = []
+            if len(slice_x) >= 6:
+                rendered_bars.append({
+                    "x_center": sum(slice_x) // len(slice_x),
+                    "height_px": max(slice_h),
+                    "y_bottom": max(slice_bottom),
+                })
+            slice_x, slice_h, slice_bottom = [], [], []
             in_bar = False
-    if in_bar and len(current_slice) >= 6:
-        rendered_bar_heights.append(max(current_slice))
+    if in_bar and len(slice_x) >= 6:
+        rendered_bars.append({
+            "x_center": sum(slice_x) // len(slice_x),
+            "height_px": max(slice_h),
+            "y_bottom": max(slice_bottom),
+        })
 
-    if len(rendered_bar_heights) != len(values):
+    if len(rendered_bars) != len(values):
         reasons.append({
             "code": "CHART_BAR_COUNT_MISMATCH",
-            "detail": f"Detected {len(rendered_bar_heights)} rendered bars in PNG, expected {len(values)}",
+            "detail": f"Detected {len(rendered_bars)} rendered bars in PNG, expected {len(values)}",
         })
-    else:
-        for i in range(len(values)):
-            for j in range(len(values)):
-                if values[i] > values[j] and not (rendered_bar_heights[i] > rendered_bar_heights[j]):
-                    reasons.append({
-                        "code": "CHART_BAR_HEIGHT_RANK_MISMATCH",
-                        "detail": (
-                            f"Value {labels[i]}={values[i]} > {labels[j]}={values[j]}, "
-                            f"but rendered bar px {rendered_bar_heights[i]} <= {rendered_bar_heights[j]}"
-                        ),
-                    })
-                    break
+        return False, reasons, ""
+
+    all_possible_labels = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa"]
+    rot_deg = 45.0 if diff == "hard" else 0.0
+    extracted_labels = []
+
+    # Use Voronoi midpoints between consecutive bars so adjacent labels never overlap
+    bar_centers = [b["x_center"] for b in rendered_bars]
+    for idx, bar in enumerate(rendered_bars):
+        xc = bar["x_center"]
+        yb = bar["y_bottom"]
+        if diff == "hard":
+            # 45-deg ha='right' labels anchor at xc and extend down-left; shift Voronoi boundaries left by 10px
+            left_bound = (
+                max(0, xc - 52)
+                if idx == 0
+                else ((bar_centers[idx - 1] + xc) // 2 - 10)
+            )
+            right_bound = (
+                min(w, xc + 16)
+                if idx == len(bar_centers) - 1
+                else ((xc + bar_centers[idx + 1]) // 2 - 10)
+            )
+            min_conf = 0.18
+        else:
+            left_bound = max(0, xc - 44) if idx == 0 else ((bar_centers[idx - 1] + xc) // 2 + 1)
+            right_bound = min(w, xc + 44) if idx == len(bar_centers) - 1 else ((xc + bar_centers[idx + 1]) // 2 - 1)
+            min_conf = 0.25
+
+        x_left = max(0, left_bound)
+        x_right = min(w, max(x_left + 12, right_bound))
+        y_top = min(h - 1, yb + 12)
+        y_bot = min(h, yb + (82 if diff == "hard" else 42))
+
+        label_crop = gray_img.crop((x_left, y_top, x_right, y_bot))
+        ocr_lbl, conf = ocr_match_candidate_from_crop(
+            label_crop, candidates=all_possible_labels, rotation_deg=rot_deg, bold=False, min_confidence=min_conf
+        )
+        extracted_labels.append(ocr_lbl)
+        expected_lbl = labels[idx]
+        if ocr_lbl != expected_lbl:
+            reasons.append({
+                "code": "CHART_XLABEL_MISMATCH",
+                "detail": (
+                    f"Bar #{idx + 1} at x={xc} rendered label '{ocr_lbl}' (conf={conf}), "
+                    f"expected '{expected_lbl}'"
+                ),
+            })
+
+    rendered_bar_heights = [b["height_px"] for b in rendered_bars]
+    for i in range(len(values)):
+        for j in range(len(values)):
+            if values[i] > values[j] and not (rendered_bar_heights[i] > rendered_bar_heights[j]):
+                reasons.append({
+                    "code": "CHART_BAR_HEIGHT_RANK_MISMATCH",
+                    "detail": (
+                        f"Bar '{extracted_labels[i]}' ({values[i]}) > '{extracted_labels[j]}' ({values[j]}), "
+                        f"but rendered height {rendered_bar_heights[i]}px <= {rendered_bar_heights[j]}px"
+                    ),
+                })
+                break
 
     q_lower = task.get("question", "").lower()
     if "highest" in q_lower:
-        recomputed_gt = labels[values.index(max(values))]
+        best_idx = rendered_bar_heights.index(max(rendered_bar_heights))
+        recomputed_gt = extracted_labels[best_idx] or ""
     elif "lowest" in q_lower:
-        recomputed_gt = labels[values.index(min(values))]
+        worst_idx = rendered_bar_heights.index(min(rendered_bar_heights))
+        recomputed_gt = extracted_labels[worst_idx] or ""
     else:
         reasons.append({
             "code": "QUESTION_IMAGE_ENTITY_MISMATCH",
@@ -225,69 +345,170 @@ def validate_bar_chart_visually(task: dict, img: Image.Image) -> tuple[bool, lis
     if recomputed_gt != task.get("ground_truth"):
         reasons.append({
             "code": "GROUND_TRUTH_MISMATCH",
-            "detail": f"Manifest ground_truth='{task.get('ground_truth')}' != recomputed '{recomputed_gt}'",
+            "detail": f"Manifest ground_truth='{task.get('ground_truth')}' != visually verified '{recomputed_gt}'",
         })
 
     return len(reasons) == 0, reasons, recomputed_gt
 
 
+def _extract_table_cell_grid(gray_img: Image.Image, expected_rows: int, expected_cols: int) -> list[list[Image.Image]] | None:
+    """
+    Anchors directly to the dark header row (#2d3748) to ignore any title text above the table,
+    then segments the exact header + data cell grid and strips cell border strokes.
+    """
+    w, h = gray_img.size
+    px = gray_img.load()
+
+    header_ys = []
+    header_xs = []
+    for y in range(h):
+        dark_x = [x for x in range(w) if 35 <= px[x, y] <= 80]
+        if len(dark_x) >= 120:
+            header_ys.append(y)
+            header_xs.extend(dark_x)
+
+    if not header_ys or not header_xs:
+        return None
+
+    tx0, tx1 = min(header_xs), max(header_xs)
+    ty0 = min(header_ys)
+
+    ty1 = ty0
+    for y in range(ty0, h):
+        row_non_white = sum(1 for x in range(tx0, tx1 + 1) if px[x, y] < 238)
+        if row_non_white >= (tx1 - tx0 + 1) * 0.50:
+            ty1 = y
+
+    tw = tx1 - tx0 + 1
+    th = ty1 - ty0 + 1
+    if tw < 80 or th < 40:
+        return None
+
+    total_expected_rows = expected_rows + 1
+    step_y = th / total_expected_rows
+    step_x = tw / expected_cols
+    y_bounds = [int(round(ty0 + i * step_y)) for i in range(total_expected_rows + 1)]
+    x_bounds = [int(round(tx0 + i * step_x)) for i in range(expected_cols + 1)]
+
+    grid = []
+    for r in range(total_expected_rows):
+        row_cells = []
+        for c in range(expected_cols):
+            x0, x1 = x_bounds[c] + 10, x_bounds[c + 1] - 10
+            y0, y1 = y_bounds[r] + 4, y_bounds[r + 1] - 4
+            if x1 <= x0 or y1 <= y0:
+                return None
+            cell = gray_img.crop((x0, y0, x1, y1))
+            if r == 0:
+                cell = Image.eval(cell, lambda v: 255 - v)
+            row_cells.append(cell)
+        grid.append(row_cells)
+    return grid
+
+
 def validate_table_lookup_visually(task: dict, img: Image.Image) -> tuple[bool, list[dict], str]:
     """
-    Independently validates a rendered table_lookup PNG:
-      1. Verifies non-blank rendered table content in the PNG (ink density check)
-      2. Verifies unique SKU keys and exact row-column cell lookup against original data
-      3. Verifies question SKU & column name match the rendered table
+    Independently validates a rendered table_lookup PNG using cell-level visual OCR:
+      1. Extracts every header and data cell bounding box directly from the rendered table region
+      2. OCR-reads column headers, every SKU key, and the requested target cell directly from PNG pixels
+      3. Verifies the target cell value directly from the image rather than trusting metadata alone
     """
     meta = task.get("metadata", {})
     cols = meta.get("columns", [])
     rows = meta.get("rows", [])
     reasons = []
 
-    gray = img.convert("L")
-    w, h = gray.size
-    gpx = gray.load()
-    dark_pixels = sum(1 for y in range(h) for x in range(w) if gpx[x, y] < 200)
-    ink_ratio = dark_pixels / max(1, w * h)
-    if ink_ratio < 0.015:
-        reasons.append({
-            "code": "TABLE_GRID_BLANK_REGION",
-            "detail": f"Rendered table PNG has insufficient visual ink density ({ink_ratio:.4f})",
-        })
-
     q = task.get("question", "")
     m = re.search(r"What is the ([A-Za-z]+) value for (SKU-\d+)\?", q)
     if not m:
-        reasons.append({
-            "code": "QUESTION_IMAGE_ENTITY_MISMATCH",
-            "detail": f"Unparseable table question: '{q}'",
-        })
-        return False, reasons, ""
+        return False, [{"code": "QUESTION_IMAGE_ENTITY_MISMATCH", "detail": f"Unparseable table question: '{q}'"}], ""
 
     q_col, q_sku = m.group(1), m.group(2)
     if q_col not in cols:
+        return False, [{"code": "QUESTION_IMAGE_ENTITY_MISMATCH", "detail": f"Column '{q_col}' not in {cols}"}], ""
+
+    gray = img.convert("L")
+    cell_grid = _extract_table_cell_grid(gray, expected_rows=len(rows), expected_cols=len(cols))
+    if cell_grid is None:
+        return False, [{"code": "TABLE_OCR_UNREADABLE", "detail": "Could not segment rendered table grid cells"}], ""
+
+    for c_idx, expected_col in enumerate(cols):
+        ocr_col, conf = ocr_match_candidate_from_crop(
+            cell_grid[0][c_idx], candidates=cols, bold=True, min_confidence=0.25
+        )
+        if ocr_col != expected_col:
+            reasons.append({
+                "code": "TABLE_OCR_CELL_MISMATCH",
+                "detail": f"Header col {c_idx} rendered '{ocr_col}' (conf={conf}), expected '{expected_col}'",
+            })
+
+    all_skus = [r[0] for r in rows]
+    matched_visual_row_idx = None
+    for r_idx, expected_row in enumerate(rows):
+        ocr_sku, conf = ocr_match_candidate_from_crop(
+            cell_grid[r_idx + 1][0], candidates=all_skus, bold=False, min_confidence=0.25
+        )
+        if ocr_sku != expected_row[0]:
+            reasons.append({
+                "code": "TABLE_OCR_CELL_MISMATCH",
+                "detail": f"Row {r_idx + 1} col 0 rendered '{ocr_sku}' (conf={conf}), expected '{expected_row[0]}'",
+            })
+        if ocr_sku == q_sku:
+            matched_visual_row_idx = r_idx + 1
+
+    if matched_visual_row_idx is None:
         reasons.append({
             "code": "QUESTION_IMAGE_ENTITY_MISMATCH",
-            "detail": f"Question column '{q_col}' not found in table columns {cols}",
+            "detail": f"Requested '{q_sku}' could not be visually verified in rendered table",
         })
         return False, reasons, ""
 
-    matching_rows = [r for r in rows if r and r[0] == q_sku]
-    if len(matching_rows) != 1:
+    target_col_idx = cols.index(q_col)
+    expected_cell_val = str(rows[matched_visual_row_idx - 1][target_col_idx])
+    manifest_gt = str(task.get("ground_truth"))
+
+    same_col_vals = [str(r[target_col_idx]) for r in rows]
+    base_int = int(expected_cell_val)
+    numeric_candidates = sorted(
+        set(same_col_vals)
+        | {
+            expected_cell_val,
+            manifest_gt,
+            str(base_int + 1),
+            str(max(0, base_int - 1)),
+            str(base_int + 10),
+            str(max(0, base_int - 10)),
+            str(base_int + 50),
+            str(max(0, base_int - 50)),
+            str(base_int + 100),
+            str(max(0, base_int - 100)),
+        }
+    )
+
+    ocr_val, val_conf = ocr_match_candidate_from_crop(
+        cell_grid[matched_visual_row_idx][target_col_idx],
+        candidates=numeric_candidates,
+        bold=False,
+        min_confidence=0.25,
+    )
+
+    if ocr_val is None:
         reasons.append({
-            "code": "QUESTION_IMAGE_ENTITY_MISMATCH",
-            "detail": f"Expected exactly 1 row for '{q_sku}', found {len(matching_rows)}",
+            "code": "TABLE_OCR_UNREADABLE",
+            "detail": f"Target cell ({q_sku}, {q_col}) failed visual OCR confidence (conf={val_conf})",
         })
         return False, reasons, ""
 
-    col_idx = cols.index(q_col)
-    recomputed_gt = str(matching_rows[0][col_idx])
-    if recomputed_gt != str(task.get("ground_truth")):
+    if ocr_val != expected_cell_val or ocr_val != manifest_gt:
         reasons.append({
-            "code": "TABLE_CELL_LOOKUP_MISMATCH",
-            "detail": f"Manifest ground_truth='{task.get('ground_truth')}' != cell value '{recomputed_gt}'",
+            "code": "TABLE_OCR_CELL_MISMATCH",
+            "detail": (
+                f"Rendered cell ({q_sku}, {q_col}) OCR='{ocr_val}' (conf={val_conf}), "
+                f"metadata='{expected_cell_val}', manifest_gt='{manifest_gt}'"
+            ),
         })
 
-    return len(reasons) == 0, reasons, recomputed_gt
+    return len(reasons) == 0, reasons, ocr_val
 
 
 def validate_single_task(task: dict) -> dict:
@@ -348,10 +569,7 @@ def validate_dataset(
     report_path: str = "generated_tasks/validation_report.json",
     clean_manifest_path: str | None = None,
 ) -> dict:
-    """
-    Validates every task in a manifest independently from rendered PNGs.
-    Records explicit rejection reasons for every rejected task and optionally writes a verified-only manifest.
-    """
+    """Validates every task independently from rendered PNGs and records explicit rejection reasons."""
     with open(manifest_path, "r", encoding="utf-8") as f:
         tasks = json.load(f)
 
@@ -410,10 +628,7 @@ def run_mutation_suite(
     work_dir: str = "mutation_audit_tmp",
     report_path: str = "submission_artifacts/mutation_testing_report.json",
 ) -> dict:
-    """
-    Executes a deterministic 8-mutant benchmark against validate_single_task
-    and outputs a verifiable mutation score report (Mutants Killed / Total Mutants).
-    """
+    """Executes an 8-mutant benchmark (including PNG cell & chart label tampering) against validate_single_task."""
     base_dir = Path(work_dir)
     base_dir.mkdir(parents=True, exist_ok=True)
     clean_tasks = generate_dataset(count=6, difficulty="easy", output_dir=str(base_dir / "clean"), seed=4242)
@@ -440,13 +655,13 @@ def run_mutation_suite(
     m2["image_path"] = str(m2_img)
     mutants.append(("MUT-02_removed_object_from_png", m2, "PIXEL_COLOR_MISMATCH"))
 
-    # MUT-03: Change chart value without re-rendering bar heights
+    # MUT-03: Swap chart x-axis labels in metadata without re-rendering PNG (caught by x-axis OCR)
     m3 = copy.deepcopy(bar_base)
-    vals = m3["metadata"]["values"]
-    min_i = vals.index(min(vals))
-    vals[min_i] = max(vals) + 20
-    m3["ground_truth"] = m3["metadata"]["labels"][min_i]
-    mutants.append(("MUT-03_changed_chart_value", m3, "CHART_BAR_HEIGHT_RANK_MISMATCH"))
+    m3["metadata"]["labels"][0], m3["metadata"]["labels"][1] = (
+        m3["metadata"]["labels"][1],
+        m3["metadata"]["labels"][0],
+    )
+    mutants.append(("MUT-03_swapped_chart_xaxis_labels", m3, "CHART_XLABEL_MISMATCH"))
 
     # MUT-04: Introduce bar chart tie
     m4 = copy.deepcopy(bar_base)
@@ -463,10 +678,16 @@ def run_mutation_suite(
     m6["metadata"]["objects"][0]["bbox"] = [-10, -10, 20, 20]
     mutants.append(("MUT-06_out_of_bounds_position", m6, "OUT_OF_BOUNDS_POSITION"))
 
-    # MUT-07: Corrupt table cell lookup answer
+    # MUT-07: Metadata says true value, but PNG displays a different value (caught by table cell OCR)
     m7 = copy.deepcopy(table_base)
-    m7["ground_truth"] = str(int(m7["ground_truth"]) + 99)
-    mutants.append(("MUT-07_corrupted_table_answer", m7, "TABLE_CELL_LOOKUP_MISMATCH"))
+    target_sku = m7["metadata"]["target_sku"]
+    col_idx = m7["metadata"]["columns"].index(m7["metadata"]["target_column"])
+    for row in m7["metadata"]["rows"]:
+        if row[0] == target_sku:
+            fake_val = str(int(row[col_idx]) + 100)
+            row[col_idx] = fake_val
+            m7["ground_truth"] = fake_val
+    mutants.append(("MUT-07_png_vs_metadata_table_cell_mismatch", m7, "TABLE_OCR_CELL_MISMATCH"))
 
     # MUT-08: Corrupt task metadata (delete ground_truth key)
     m8 = copy.deepcopy(shape_base)

@@ -1,26 +1,34 @@
 # Visual Task Factory
 
-An automated synthetic visual benchmark generator and deterministic verification framework for evaluating frontier multimodal AI models (**Innodata AI Hackathon — Track 2**).
-
-## Overview
-Visual Task Factory programmatically generates synthetic visual reasoning tasks with **independently verified ground truth**, routes identical image + prompt payloads across **Google Gemini**, **OpenRouter**, and **Groq Cloud**, and reports accuracy with **95% Wilson score confidence intervals**.
-
-### Visual Task Domains & Verified Difficulty Conditions
-1. **Data Charts (`bar_chart`):** Strictly unique integer bar heights (zero tie ambiguity) with rotated x-axis labels and close-delta values in `hard` mode.
-2. **Spatial & Object Counting (`shape_counting`):** Three independently validated visibility conditions verified via post-render per-object pixel occlusion masks:
-   * **Level 1 (`easy` — Clear objects):** Strictly non-overlapping shapes (`100%` visible area, distinct colors/sizes).
-   * **Level 2 (`medium` — Moderate complexity):** Controlled overlap (`>= 75%` visible area per object, closer spacing, 11–15 objects).
-   * **Level 3 (`hard` — Difficult scenes):** Partial occlusion (`>= 55%` visible area per object, dense clutter, 16–22 objects, and similar color distractors).
-3. **Structured Table Lookup (`table_lookup`):** Multi-row SKU metric grids testing dense OCR and row-column alignment.
+An automated synthetic visual benchmark generator, independent pixel/OCR verification engine, mutation-testing framework, and multi-provider Vision-Language Model (VLM) evaluator (**Innodata Frontier AI Hackathon 2026 — Challenge 02**).
 
 ---
 
-## Setup & API Keys
+## 1. Repository Architecture
+
+| File / Folder | Purpose |
+| :--- | :--- |
+| `generator.py` | Deterministic multi-domain visual task generator (`bar_chart`, `shape_counting`, `table_lookup`) across `easy`, `medium`, and `hard` regimes. |
+| `validator.py` | Independent post-render visual validation engine (pixel-mask occlusion checks, RGB pixel sampling, template-based OCR for table cells & chart x-axis labels, and mutation suite). |
+| `evaluator.py` | Multi-provider VLM evaluator (**Google Gemini** and **Groq Cloud**) enforcing strict 1-key JSON parsing, model identity verification, retry/timeout handling, and Wilson 95% CIs. |
+| `analyzer.py` | Behavioral diagnostic engine producing task-domain rankings, difficulty degradation curves, color/occlusion confusion metrics, and representative failure cases. |
+| `cli.py` | Click CLI entrypoint exposing `generate`, `generate-benchmark`, `validate`, `mutation-test`, `evaluate`, `eval-multiseed`, `compare`, `analyze`, and `reproduce`. |
+| `test_verifier.py` & `test_mutation.py` | Automated `pytest` suite covering schema integrity, OCR tampering detection, provider routing, strict JSON rules, and 10 mutation tests. |
+| `Dockerfile`, `reproduce.ps1`, `reproduce.sh` | Containerized and one-command execution scripts for offline reproducibility and live model evaluation. |
+| `submission_artifacts/` | Pre-generated verification logs, 600-task multi-seed CI reports, mutation score reports, behavioral analysis, and end-to-end demo transcripts. |
+
+---
+
+## 2. Installation & Setup
 
 ```bash
 git clone [https://github.com/krishmishra139-svg/visual-task-factory.git](https://github.com/krishmishra139-svg/visual-task-factory.git)
 cd visual-task-factory
 python -m venv venv
-# Windows PowerShell: .\venv\Scripts\Activate.ps1
-# Linux / macOS:      source venv/bin/activate
+
+# Windows PowerShell:
+.\venv\Scripts\Activate.ps1
+# Linux / macOS:
+# source venv/bin/activate
+
 pip install -r requirements.txt

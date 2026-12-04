@@ -1,0 +1,9 @@
+venv/
+__pycache__/
+*.pyc
+.git/
+generated_tasks/
+multiseed_benchmark/
+mutation_audit_tmp/
+live_eval_tasks/
+live_multi_model/
