@@ -8,6 +8,7 @@
       "mutant_id": "MUT-01_off_by_one_ground_truth",
       "expected_rejection_code": "GROUND_TRUTH_MISMATCH",
       "detected_rejection_codes": [
+        "PIXEL_COLOR_MISMATCH",
         "GROUND_TRUTH_MISMATCH"
       ],
       "killed": true
@@ -36,8 +37,7 @@
       "mutant_id": "MUT-04_chart_value_tie",
       "expected_rejection_code": "CHART_VALUE_TIE",
       "detected_rejection_codes": [
-        "CHART_VALUE_TIE",
-        "CHART_BAR_HEIGHT_RANK_MISMATCH"
+        "CHART_VALUE_TIE"
       ],
       "killed": true
     },
@@ -85,6 +85,7 @@
       "mutant_id": "MUT-10_generator_incorrect_ground_truth",
       "expected_rejection_code": "GROUND_TRUTH_MISMATCH",
       "detected_rejection_codes": [
+        "PIXEL_COLOR_MISMATCH",
         "GROUND_TRUTH_MISMATCH"
       ],
       "killed": true
