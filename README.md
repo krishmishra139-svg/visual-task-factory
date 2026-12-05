@@ -13,10 +13,10 @@ Built for **Track 2 of the Innodata AI Hackathon**, `visual-task-factory` genera
 
 ## Latest 3× Live Benchmark Results (45-Task Stratified Manifest, Seed 42)
 
-| Model | Identity Status | Runs | Generated | Validated | Evaluated | Correct | Visual Mistakes | Format Errors | API/ID Errors | Model Acc (Correct/Evaluated) | 95% Wilson CI | Avg Latency (ms) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `gemini-3.5-flash-lite` | `VERIFIED` | 3 | 135 | 135 | 134 | 128 | 6 | 0 | 1 | 95.52% (±2.57%) | [90.58%, 97.93%] | 3047.1 |
-| `cloudflare/@cf/meta/llama-3.2-11b-vision-instruct` | `ENDPOINT_IDENTIFIED` | 3 | 135 | 135 | 135 | 97 | 38 | 0 | 0 | 71.85% (±1.28%) | [63.74%, 78.75%] | 1407.8 |
+| Model | Identity Status | Runs | Generated | Validated | Evaluated | Correct | Visual Mistakes | Format Errors | API/ID Errors | Model Acc (Correct/Evaluated) | Pooled Model-Accuracy SD | Across-Run SD | 95% Wilson CI | Avg Latency (ms) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `gemini-3.5-flash-lite` | `VERIFIED` | 3 | 135 | 135 | 134 | 128 | 6 | 0 | 1 | 95.52% | ±2.23% | ±2.57% | [90.58%, 97.93%] | 3047.1 |
+| `cloudflare/@cf/meta/llama-3.2-11b-vision-instruct` | `ENDPOINT_IDENTIFIED` | 3 | 135 | 135 | 135 | 97 | 38 | 0 | 0 | 71.85% | ±1.28% | ±1.28% | [63.74%, 78.75%] | 1407.8 |
 
 ---
 
