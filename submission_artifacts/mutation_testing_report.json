@@ -9,9 +9,6 @@
       "expected_rejection_code": "GROUND_TRUTH_MISMATCH",
       "detected_rejection_codes": [
         "PIXEL_COLOR_MISMATCH",
-        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
-        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
-        "ZERO_VISIBLE_TARGETS",
         "GROUND_TRUTH_MISMATCH"
       ],
       "killed": true
@@ -20,11 +17,7 @@
       "mutant_id": "MUT-02_removed_object_from_png",
       "expected_rejection_code": "PIXEL_COLOR_MISMATCH",
       "detected_rejection_codes": [
-        "PIXEL_COLOR_MISMATCH",
-        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
-        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
-        "ZERO_VISIBLE_TARGETS",
-        "GROUND_TRUTH_MISMATCH"
+        "PIXEL_COLOR_MISMATCH"
       ],
       "killed": true
     },
@@ -52,11 +45,7 @@
       "mutant_id": "MUT-05_forced_object_overlap",
       "expected_rejection_code": "OCCLUSION_BELOW_THRESHOLD",
       "detected_rejection_codes": [
-        "OCCLUSION_BELOW_THRESHOLD",
-        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
-        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
-        "ZERO_VISIBLE_TARGETS",
-        "GROUND_TRUTH_MISMATCH"
+        "OCCLUSION_BELOW_THRESHOLD"
       ],
       "killed": true
     },
@@ -88,11 +77,7 @@
       "mutant_id": "MUT-09_incorrect_shape_color_in_png",
       "expected_rejection_code": "PIXEL_COLOR_MISMATCH",
       "detected_rejection_codes": [
-        "PIXEL_COLOR_MISMATCH",
-        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
-        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
-        "ZERO_VISIBLE_TARGETS",
-        "GROUND_TRUTH_MISMATCH"
+        "PIXEL_COLOR_MISMATCH"
       ],
       "killed": true
     },
@@ -101,9 +86,6 @@
       "expected_rejection_code": "GROUND_TRUTH_MISMATCH",
       "detected_rejection_codes": [
         "PIXEL_COLOR_MISMATCH",
-        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
-        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
-        "ZERO_VISIBLE_TARGETS",
         "GROUND_TRUTH_MISMATCH"
       ],
       "killed": true
@@ -121,8 +103,6 @@
       "expected_rejection_code": "PIXEL_COLOR_MISMATCH",
       "detected_rejection_codes": [
         "PIXEL_COLOR_MISMATCH",
-        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
-        "ZERO_VISIBLE_TARGETS",
         "GROUND_TRUTH_MISMATCH"
       ],
       "killed": true
