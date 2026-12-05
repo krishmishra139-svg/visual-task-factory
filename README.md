@@ -7,7 +7,7 @@ Built for **Track 2 of the Innodata AI Hackathon**, `visual-task-factory` genera
 ---
 
 ## Demonstration Video
-
+https://youtu.be/8zG4H3y762w
 
 ---
 
