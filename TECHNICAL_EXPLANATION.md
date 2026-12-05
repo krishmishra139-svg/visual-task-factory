@@ -43,7 +43,7 @@ To prevent API outages or formatting issues from being disguised as visual reaso
 
 **Repeatability Protocol & Observed Results:** Each model was evaluated across **3 runs (`runs_completed: 3`)** on the exact same 45-task stratified manifest (`15 easy / 15 medium / 15 hard`, `seed=42`, totaling 135 task evaluations per model):
 
-- **`gemini-3.5-flash-lite` (`VERIFIED`):** 135 generated, 135 validated, 134 evaluated (1 API/ID error), 128 correct, 6 visual mistakes, 0 format errors — **95.52% (±2.23%)** model accuracy, 95% Wilson CI `[90.58%, 97.93%]`, avg latency `3047.1 ms`.
+- **`gemini-3.5-flash-lite` (`VERIFIED`):** 135 generated, 135 validated, 134 evaluated (1 API/ID error), 128 correct, 6 visual mistakes, 0 format errors — **95.52% (±2.57%)** model accuracy, 95% Wilson CI `[90.58%, 97.93%]`, avg latency `3047.1 ms`.
 - **`cloudflare/@cf/meta/llama-3.2-11b-vision-instruct` (`ENDPOINT_IDENTIFIED`):** 135 generated, 135 validated, 135 evaluated (0 API/ID errors), 97 correct, 38 visual mistakes, 0 format errors — **71.85% (±1.28%)** model accuracy, 95% Wilson CI `[63.74%, 78.75%]`, avg latency `1407.8 ms`.
 
 If a single run is ever recorded (`runs_completed: 1`), variation is explicitly reported as `N/A` rather than `0.0%`.

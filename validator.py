@@ -304,7 +304,7 @@ def ocr_match_candidate_from_crop(
                     obs_crop,
                     tmpl,
                     x_start=suffix_x0,
-                    dx_range=(-1, 0, 1),
+                    dx_range=(-2, -1, 0, 1, 2),
                     dy_range=(-1, 0, 1),
                 )
                 score = 0.30 * full_score + 0.70 * suffix_score
@@ -693,7 +693,11 @@ def validate_table_lookup_visually(task: dict, img: Image.Image) -> tuple[bool, 
     if q_col not in cols:
         return False, [{"code": "QUESTION_IMAGE_ENTITY_MISMATCH", "detail": f"Column '{q_col}' not in {cols}"}], ""
 
-    work_img = img.rotate(-skew_deg, expand=False, fillcolor=(255, 255, 255)) if skew_deg != 0.0 else img
+    work_img = (
+        img.rotate(-skew_deg, resample=Image.Resampling.BICUBIC, expand=False, fillcolor=(255, 255, 255))
+        if skew_deg != 0.0
+        else img
+    )
     gray = work_img.convert("L")
     cell_grid = _extract_table_cell_grid(gray, expected_rows=len(rows), expected_cols=len(cols))
     if cell_grid is None:
