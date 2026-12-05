@@ -23,7 +23,7 @@ Built for **Track 2 of the Innodata AI Hackathon**, `visual-task-factory` genera
 ## Quick Start
 
 ```powershell
-git clone [https://github.com/krishmishra139-svg/visual-task-factory.git](https://github.com/krishmishra139-svg/visual-task-factory.git)
+git clone https://github.com/krishmishra139-svg/visual-task-factory.git
 cd visual-task-factory
 python -m venv venv
 .\venv\Scripts\Activate.ps1
