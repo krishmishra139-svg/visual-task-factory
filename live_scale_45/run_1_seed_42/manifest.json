@@ -1,0 +1,4421 @@
+[
+  {
+    "task_id": "task_0001_easy",
+    "task_type": "bar_chart",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0001_easy_bar.png",
+    "question": "Which category has the lowest value in this bar chart?",
+    "ground_truth": "Delta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "single_series",
+      "axis_scale": "linear_zero_base",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta"
+      ],
+      "values": [
+        46,
+        33,
+        60,
+        22
+      ],
+      "series_b_values": null,
+      "extreme": "min"
+    }
+  },
+  {
+    "task_id": "task_0002_easy",
+    "task_type": "shape_counting",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0002_easy_shapes.png",
+    "question": "How many green squares are visible in this image?",
+    "ground_truth": "3",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "green",
+      "target_shape": "square",
+      "alpha_transparency": 255,
+      "textured_background": false,
+      "allow_overlap": false,
+      "min_visibility_ratio": 1.0,
+      "total_objects": 5,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "green",
+          "shape": "square",
+          "bbox": [
+            279,
+            268,
+            328,
+            317
+          ],
+          "layer_order": 0,
+          "intended_area_px": 2500,
+          "visible_area_px": 2500,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "green",
+          "shape": "square",
+          "bbox": [
+            31,
+            53,
+            73,
+            95
+          ],
+          "layer_order": 1,
+          "intended_area_px": 1849,
+          "visible_area_px": 1849,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "green",
+          "shape": "triangle",
+          "bbox": [
+            151,
+            238,
+            194,
+            281
+          ],
+          "layer_order": 2,
+          "intended_area_px": 968,
+          "visible_area_px": 968,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "green",
+          "shape": "square",
+          "bbox": [
+            385,
+            260,
+            436,
+            311
+          ],
+          "layer_order": 3,
+          "intended_area_px": 2704,
+          "visible_area_px": 2704,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "red",
+          "shape": "triangle",
+          "bbox": [
+            129,
+            125,
+            175,
+            171
+          ],
+          "layer_order": 4,
+          "intended_area_px": 1105,
+          "visible_area_px": 1105,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0003_easy",
+    "task_type": "table_lookup",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0003_easy_table.png",
+    "question": "What is the Sold value for SKU-102?",
+    "ground_truth": "405",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": false,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "218",
+          "472",
+          "117"
+        ],
+        [
+          "SKU-101",
+          "155",
+          "36",
+          "337"
+        ],
+        [
+          "SKU-102",
+          "644",
+          "566",
+          "405"
+        ],
+        [
+          "SKU-103",
+          "554",
+          "108",
+          "188"
+        ]
+      ],
+      "target_sku": "SKU-102",
+      "target_column": "Sold"
+    }
+  },
+  {
+    "task_id": "task_0004_easy",
+    "task_type": "bar_chart",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0004_easy_bar.png",
+    "question": "Which category has the lowest value in this bar chart?",
+    "ground_truth": "Beta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "single_series",
+      "axis_scale": "linear_zero_base",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta"
+      ],
+      "values": [
+        68,
+        18,
+        20,
+        85
+      ],
+      "series_b_values": null,
+      "extreme": "min"
+    }
+  },
+  {
+    "task_id": "task_0005_easy",
+    "task_type": "shape_counting",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0005_easy_shapes.png",
+    "question": "How many blue circles are visible in this image?",
+    "ground_truth": "2",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "blue",
+      "target_shape": "circle",
+      "alpha_transparency": 255,
+      "textured_background": false,
+      "allow_overlap": false,
+      "min_visibility_ratio": 1.0,
+      "total_objects": 4,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "blue",
+          "shape": "circle",
+          "bbox": [
+            371,
+            180,
+            418,
+            227
+          ],
+          "layer_order": 0,
+          "intended_area_px": 1716,
+          "visible_area_px": 1716,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            165,
+            111,
+            211,
+            157
+          ],
+          "layer_order": 1,
+          "intended_area_px": 2209,
+          "visible_area_px": 2209,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "green",
+          "shape": "triangle",
+          "bbox": [
+            432,
+            121,
+            473,
+            162
+          ],
+          "layer_order": 2,
+          "intended_area_px": 882,
+          "visible_area_px": 882,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "blue",
+          "shape": "circle",
+          "bbox": [
+            102,
+            43,
+            154,
+            95
+          ],
+          "layer_order": 3,
+          "intended_area_px": 2113,
+          "visible_area_px": 2113,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0006_easy",
+    "task_type": "table_lookup",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0006_easy_table.png",
+    "question": "What is the Sold value for SKU-102?",
+    "ground_truth": "479",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": false,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "498",
+          "959",
+          "174"
+        ],
+        [
+          "SKU-101",
+          "240",
+          "305",
+          "118"
+        ],
+        [
+          "SKU-102",
+          "564",
+          "807",
+          "479"
+        ],
+        [
+          "SKU-103",
+          "881",
+          "921",
+          "657"
+        ]
+      ],
+      "target_sku": "SKU-102",
+      "target_column": "Sold"
+    }
+  },
+  {
+    "task_id": "task_0007_easy",
+    "task_type": "bar_chart",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0007_easy_bar.png",
+    "question": "Which category has the lowest value in this bar chart?",
+    "ground_truth": "Alpha",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "single_series",
+      "axis_scale": "linear_zero_base",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta"
+      ],
+      "values": [
+        51,
+        62,
+        87,
+        65
+      ],
+      "series_b_values": null,
+      "extreme": "min"
+    }
+  },
+  {
+    "task_id": "task_0008_easy",
+    "task_type": "shape_counting",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0008_easy_shapes.png",
+    "question": "How many green squares are visible in this image?",
+    "ground_truth": "2",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "green",
+      "target_shape": "square",
+      "alpha_transparency": 255,
+      "textured_background": false,
+      "allow_overlap": false,
+      "min_visibility_ratio": 1.0,
+      "total_objects": 6,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            109,
+            270,
+            147,
+            308
+          ],
+          "layer_order": 0,
+          "intended_area_px": 1521,
+          "visible_area_px": 1521,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "green",
+          "shape": "square",
+          "bbox": [
+            191,
+            56,
+            243,
+            108
+          ],
+          "layer_order": 1,
+          "intended_area_px": 2809,
+          "visible_area_px": 2809,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "red",
+          "shape": "triangle",
+          "bbox": [
+            413,
+            266,
+            456,
+            309
+          ],
+          "layer_order": 2,
+          "intended_area_px": 968,
+          "visible_area_px": 968,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "green",
+          "shape": "square",
+          "bbox": [
+            392,
+            33,
+            438,
+            79
+          ],
+          "layer_order": 3,
+          "intended_area_px": 2209,
+          "visible_area_px": 2209,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "blue",
+          "shape": "circle",
+          "bbox": [
+            20,
+            243,
+            60,
+            283
+          ],
+          "layer_order": 4,
+          "intended_area_px": 1257,
+          "visible_area_px": 1257,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "color": "yellow",
+          "shape": "triangle",
+          "bbox": [
+            48,
+            116,
+            98,
+            166
+          ],
+          "layer_order": 5,
+          "intended_area_px": 1301,
+          "visible_area_px": 1301,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0009_easy",
+    "task_type": "table_lookup",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0009_easy_table.png",
+    "question": "What is the Price value for SKU-101?",
+    "ground_truth": "90",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": false,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "235",
+          "106",
+          "528"
+        ],
+        [
+          "SKU-101",
+          "848",
+          "90",
+          "257"
+        ],
+        [
+          "SKU-102",
+          "561",
+          "358",
+          "460"
+        ],
+        [
+          "SKU-103",
+          "481",
+          "400",
+          "451"
+        ]
+      ],
+      "target_sku": "SKU-101",
+      "target_column": "Price"
+    }
+  },
+  {
+    "task_id": "task_0010_easy",
+    "task_type": "bar_chart",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0010_easy_bar.png",
+    "question": "Which category has the lowest value in this bar chart?",
+    "ground_truth": "Delta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "single_series",
+      "axis_scale": "linear_zero_base",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta"
+      ],
+      "values": [
+        47,
+        48,
+        49,
+        23
+      ],
+      "series_b_values": null,
+      "extreme": "min"
+    }
+  },
+  {
+    "task_id": "task_0011_easy",
+    "task_type": "shape_counting",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0011_easy_shapes.png",
+    "question": "How many blue triangles are visible in this image?",
+    "ground_truth": "2",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "blue",
+      "target_shape": "triangle",
+      "alpha_transparency": 255,
+      "textured_background": false,
+      "allow_overlap": false,
+      "min_visibility_ratio": 1.0,
+      "total_objects": 4,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "yellow",
+          "shape": "circle",
+          "bbox": [
+            363,
+            169,
+            415,
+            221
+          ],
+          "layer_order": 0,
+          "intended_area_px": 2113,
+          "visible_area_px": 2113,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            173,
+            169,
+            225,
+            221
+          ],
+          "layer_order": 1,
+          "intended_area_px": 2809,
+          "visible_area_px": 2809,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            324,
+            268,
+            367,
+            311
+          ],
+          "layer_order": 2,
+          "intended_area_px": 968,
+          "visible_area_px": 968,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            259,
+            171,
+            311,
+            223
+          ],
+          "layer_order": 3,
+          "intended_area_px": 1405,
+          "visible_area_px": 1405,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0012_easy",
+    "task_type": "table_lookup",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0012_easy_table.png",
+    "question": "What is the Stock value for SKU-102?",
+    "ground_truth": "287",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": false,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "393",
+          "679",
+          "263"
+        ],
+        [
+          "SKU-101",
+          "469",
+          "124",
+          "611"
+        ],
+        [
+          "SKU-102",
+          "287",
+          "962",
+          "420"
+        ],
+        [
+          "SKU-103",
+          "235",
+          "837",
+          "134"
+        ]
+      ],
+      "target_sku": "SKU-102",
+      "target_column": "Stock"
+    }
+  },
+  {
+    "task_id": "task_0013_easy",
+    "task_type": "bar_chart",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0013_easy_bar.png",
+    "question": "Which category has the lowest value in this bar chart?",
+    "ground_truth": "Beta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "single_series",
+      "axis_scale": "linear_zero_base",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta"
+      ],
+      "values": [
+        66,
+        39,
+        84,
+        90
+      ],
+      "series_b_values": null,
+      "extreme": "min"
+    }
+  },
+  {
+    "task_id": "task_0014_easy",
+    "task_type": "shape_counting",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0014_easy_shapes.png",
+    "question": "How many green circles are visible in this image?",
+    "ground_truth": "2",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "green",
+      "target_shape": "circle",
+      "alpha_transparency": 255,
+      "textured_background": false,
+      "allow_overlap": false,
+      "min_visibility_ratio": 1.0,
+      "total_objects": 5,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "green",
+          "shape": "square",
+          "bbox": [
+            390,
+            192,
+            430,
+            232
+          ],
+          "layer_order": 0,
+          "intended_area_px": 1681,
+          "visible_area_px": 1681,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "green",
+          "shape": "circle",
+          "bbox": [
+            27,
+            78,
+            71,
+            122
+          ],
+          "layer_order": 1,
+          "intended_area_px": 1517,
+          "visible_area_px": 1517,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "green",
+          "shape": "circle",
+          "bbox": [
+            211,
+            112,
+            261,
+            162
+          ],
+          "layer_order": 2,
+          "intended_area_px": 1961,
+          "visible_area_px": 1961,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "yellow",
+          "shape": "triangle",
+          "bbox": [
+            200,
+            187,
+            251,
+            238
+          ],
+          "layer_order": 3,
+          "intended_area_px": 1352,
+          "visible_area_px": 1352,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            57,
+            260,
+            95,
+            298
+          ],
+          "layer_order": 4,
+          "intended_area_px": 761,
+          "visible_area_px": 761,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0015_easy",
+    "task_type": "table_lookup",
+    "difficulty": "easy",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0015_easy_table.png",
+    "question": "What is the Stock value for SKU-100?",
+    "ground_truth": "853",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": false,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "853",
+          "909",
+          "173"
+        ],
+        [
+          "SKU-101",
+          "712",
+          "889",
+          "515"
+        ],
+        [
+          "SKU-102",
+          "577",
+          "320",
+          "239"
+        ],
+        [
+          "SKU-103",
+          "118",
+          "838",
+          "819"
+        ]
+      ],
+      "target_sku": "SKU-100",
+      "target_column": "Stock"
+    }
+  },
+  {
+    "task_id": "task_0016_medium",
+    "task_type": "bar_chart",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0016_medium_bar.png",
+    "question": "For Series A (blue bars), which category has the highest value in this grouped bar chart?",
+    "ground_truth": "Delta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "grouped_multi_series",
+      "axis_scale": "offset_baseline_10_to_100",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta",
+        "Epsilon",
+        "Zeta"
+      ],
+      "values": [
+        74,
+        46,
+        63,
+        79,
+        39,
+        57
+      ],
+      "series_b_values": [
+        29,
+        39,
+        26,
+        73,
+        64,
+        46
+      ],
+      "extreme": "max"
+    }
+  },
+  {
+    "task_id": "task_0017_medium",
+    "task_type": "shape_counting",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0017_medium_shapes.png",
+    "question": "How many red circles are visible in this image?",
+    "ground_truth": "4",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "red",
+      "target_shape": "circle",
+      "alpha_transparency": 235,
+      "textured_background": true,
+      "allow_overlap": true,
+      "min_visibility_ratio": 0.75,
+      "total_objects": 11,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            348,
+            36,
+            386,
+            74
+          ],
+          "layer_order": 0,
+          "intended_area_px": 761,
+          "visible_area_px": 761,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "yellow",
+          "shape": "circle",
+          "bbox": [
+            298,
+            155,
+            345,
+            202
+          ],
+          "layer_order": 1,
+          "intended_area_px": 1716,
+          "visible_area_px": 1716,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            250,
+            125,
+            288,
+            163
+          ],
+          "layer_order": 2,
+          "intended_area_px": 1521,
+          "visible_area_px": 1521,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "yellow",
+          "shape": "triangle",
+          "bbox": [
+            202,
+            230,
+            244,
+            272
+          ],
+          "layer_order": 3,
+          "intended_area_px": 925,
+          "visible_area_px": 925,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "green",
+          "shape": "square",
+          "bbox": [
+            308,
+            263,
+            344,
+            299
+          ],
+          "layer_order": 4,
+          "intended_area_px": 1369,
+          "visible_area_px": 1369,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "color": "red",
+          "shape": "circle",
+          "bbox": [
+            147,
+            104,
+            189,
+            146
+          ],
+          "layer_order": 5,
+          "intended_area_px": 1373,
+          "visible_area_px": 1373,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_06",
+          "color": "green",
+          "shape": "circle",
+          "bbox": [
+            223,
+            71,
+            263,
+            111
+          ],
+          "layer_order": 6,
+          "intended_area_px": 1257,
+          "visible_area_px": 1257,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_07",
+          "color": "red",
+          "shape": "circle",
+          "bbox": [
+            250,
+            183,
+            287,
+            220
+          ],
+          "layer_order": 7,
+          "intended_area_px": 1060,
+          "visible_area_px": 1060,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_08",
+          "color": "red",
+          "shape": "circle",
+          "bbox": [
+            234,
+            308,
+            274,
+            348
+          ],
+          "layer_order": 8,
+          "intended_area_px": 1257,
+          "visible_area_px": 1257,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_09",
+          "color": "red",
+          "shape": "circle",
+          "bbox": [
+            78,
+            309,
+            114,
+            345
+          ],
+          "layer_order": 9,
+          "intended_area_px": 1009,
+          "visible_area_px": 1009,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_10",
+          "color": "yellow",
+          "shape": "circle",
+          "bbox": [
+            345,
+            312,
+            388,
+            355
+          ],
+          "layer_order": 10,
+          "intended_area_px": 1436,
+          "visible_area_px": 1436,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0018_medium",
+    "task_type": "table_lookup",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0018_medium_table.png",
+    "question": "What is the Sold value for SKU-100?",
+    "ground_truth": "873",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": true,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold",
+        "Rating"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "517",
+          "882",
+          "873",
+          "307"
+        ],
+        [
+          "SKU-101",
+          "608",
+          "132",
+          "822",
+          "186"
+        ],
+        [
+          "SKU-102",
+          "343",
+          "89",
+          "817",
+          "514"
+        ],
+        [
+          "SKU-103",
+          "448",
+          "794",
+          "589",
+          "640"
+        ],
+        [
+          "SKU-104",
+          "953",
+          "409",
+          "153",
+          "866"
+        ],
+        [
+          "SKU-105",
+          "869",
+          "464",
+          "666",
+          "798"
+        ]
+      ],
+      "target_sku": "SKU-100",
+      "target_column": "Sold"
+    }
+  },
+  {
+    "task_id": "task_0019_medium",
+    "task_type": "bar_chart",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0019_medium_bar.png",
+    "question": "For Series A (blue bars), which category has the lowest value in this grouped bar chart?",
+    "ground_truth": "Delta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "grouped_multi_series",
+      "axis_scale": "offset_baseline_10_to_100",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta",
+        "Epsilon",
+        "Zeta"
+      ],
+      "values": [
+        75,
+        64,
+        68,
+        25,
+        57,
+        80
+      ],
+      "series_b_values": [
+        72,
+        40,
+        71,
+        50,
+        73,
+        79
+      ],
+      "extreme": "min"
+    }
+  },
+  {
+    "task_id": "task_0020_medium",
+    "task_type": "shape_counting",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0020_medium_shapes.png",
+    "question": "How many red triangles are visible in this image?",
+    "ground_truth": "4",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "red",
+      "target_shape": "triangle",
+      "alpha_transparency": 235,
+      "textured_background": true,
+      "allow_overlap": true,
+      "min_visibility_ratio": 0.75,
+      "total_objects": 11,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "red",
+          "shape": "triangle",
+          "bbox": [
+            316,
+            191,
+            357,
+            232
+          ],
+          "layer_order": 0,
+          "intended_area_px": 882,
+          "visible_area_px": 882,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "red",
+          "shape": "triangle",
+          "bbox": [
+            215,
+            312,
+            256,
+            353
+          ],
+          "layer_order": 1,
+          "intended_area_px": 882,
+          "visible_area_px": 882,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "green",
+          "shape": "triangle",
+          "bbox": [
+            375,
+            283,
+            410,
+            318
+          ],
+          "layer_order": 2,
+          "intended_area_px": 648,
+          "visible_area_px": 630,
+          "visible_ratio": 0.9722,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "green",
+          "shape": "circle",
+          "bbox": [
+            429,
+            205,
+            467,
+            243
+          ],
+          "layer_order": 3,
+          "intended_area_px": 1129,
+          "visible_area_px": 1129,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            193,
+            63,
+            227,
+            97
+          ],
+          "layer_order": 4,
+          "intended_area_px": 1225,
+          "visible_area_px": 1225,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "color": "green",
+          "shape": "triangle",
+          "bbox": [
+            454,
+            22,
+            488,
+            56
+          ],
+          "layer_order": 5,
+          "intended_area_px": 613,
+          "visible_area_px": 613,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_06",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            52,
+            284,
+            97,
+            329
+          ],
+          "layer_order": 6,
+          "intended_area_px": 2116,
+          "visible_area_px": 2116,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_07",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            156,
+            109,
+            204,
+            157
+          ],
+          "layer_order": 7,
+          "intended_area_px": 2401,
+          "visible_area_px": 2401,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_08",
+          "color": "red",
+          "shape": "triangle",
+          "bbox": [
+            92,
+            84,
+            140,
+            132
+          ],
+          "layer_order": 8,
+          "intended_area_px": 1201,
+          "visible_area_px": 1201,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_09",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            370,
+            254,
+            404,
+            288
+          ],
+          "layer_order": 9,
+          "intended_area_px": 1225,
+          "visible_area_px": 1225,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_10",
+          "color": "red",
+          "shape": "triangle",
+          "bbox": [
+            331,
+            74,
+            368,
+            111
+          ],
+          "layer_order": 10,
+          "intended_area_px": 722,
+          "visible_area_px": 722,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0021_medium",
+    "task_type": "table_lookup",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0021_medium_table.png",
+    "question": "What is the Price value for SKU-102?",
+    "ground_truth": "592",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": true,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold",
+        "Rating"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "145",
+          "238",
+          "842",
+          "721"
+        ],
+        [
+          "SKU-101",
+          "510",
+          "620",
+          "673",
+          "18"
+        ],
+        [
+          "SKU-102",
+          "428",
+          "592",
+          "967",
+          "182"
+        ],
+        [
+          "SKU-103",
+          "490",
+          "542",
+          "418",
+          "57"
+        ],
+        [
+          "SKU-104",
+          "613",
+          "950",
+          "906",
+          "530"
+        ],
+        [
+          "SKU-105",
+          "246",
+          "952",
+          "971",
+          "690"
+        ]
+      ],
+      "target_sku": "SKU-102",
+      "target_column": "Price"
+    }
+  },
+  {
+    "task_id": "task_0022_medium",
+    "task_type": "bar_chart",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0022_medium_bar.png",
+    "question": "For Series A (blue bars), which category has the lowest value in this grouped bar chart?",
+    "ground_truth": "Alpha",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "grouped_multi_series",
+      "axis_scale": "offset_baseline_10_to_100",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta",
+        "Epsilon",
+        "Zeta"
+      ],
+      "values": [
+        50,
+        60,
+        74,
+        52,
+        61,
+        67
+      ],
+      "series_b_values": [
+        53,
+        47,
+        79,
+        27,
+        70,
+        38
+      ],
+      "extreme": "min"
+    }
+  },
+  {
+    "task_id": "task_0023_medium",
+    "task_type": "shape_counting",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0023_medium_shapes.png",
+    "question": "How many yellow triangles are visible in this image?",
+    "ground_truth": "4",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "yellow",
+      "target_shape": "triangle",
+      "alpha_transparency": 235,
+      "textured_background": true,
+      "allow_overlap": true,
+      "min_visibility_ratio": 0.75,
+      "total_objects": 11,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            329,
+            38,
+            376,
+            85
+          ],
+          "layer_order": 0,
+          "intended_area_px": 2304,
+          "visible_area_px": 2304,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "red",
+          "shape": "triangle",
+          "bbox": [
+            97,
+            273,
+            137,
+            313
+          ],
+          "layer_order": 1,
+          "intended_area_px": 841,
+          "visible_area_px": 841,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "yellow",
+          "shape": "circle",
+          "bbox": [
+            452,
+            211,
+            490,
+            249
+          ],
+          "layer_order": 2,
+          "intended_area_px": 1129,
+          "visible_area_px": 1129,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "red",
+          "shape": "circle",
+          "bbox": [
+            376,
+            33,
+            423,
+            80
+          ],
+          "layer_order": 3,
+          "intended_area_px": 1716,
+          "visible_area_px": 1716,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "yellow",
+          "shape": "triangle",
+          "bbox": [
+            109,
+            135,
+            149,
+            175
+          ],
+          "layer_order": 4,
+          "intended_area_px": 841,
+          "visible_area_px": 841,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            178,
+            129,
+            222,
+            173
+          ],
+          "layer_order": 5,
+          "intended_area_px": 2025,
+          "visible_area_px": 2025,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_06",
+          "color": "yellow",
+          "shape": "triangle",
+          "bbox": [
+            84,
+            217,
+            125,
+            258
+          ],
+          "layer_order": 6,
+          "intended_area_px": 882,
+          "visible_area_px": 882,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_07",
+          "color": "green",
+          "shape": "circle",
+          "bbox": [
+            441,
+            250,
+            483,
+            292
+          ],
+          "layer_order": 7,
+          "intended_area_px": 1373,
+          "visible_area_px": 1373,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_08",
+          "color": "yellow",
+          "shape": "triangle",
+          "bbox": [
+            54,
+            133,
+            93,
+            172
+          ],
+          "layer_order": 8,
+          "intended_area_px": 800,
+          "visible_area_px": 800,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_09",
+          "color": "yellow",
+          "shape": "triangle",
+          "bbox": [
+            244,
+            211,
+            280,
+            247
+          ],
+          "layer_order": 9,
+          "intended_area_px": 685,
+          "visible_area_px": 685,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_10",
+          "color": "green",
+          "shape": "circle",
+          "bbox": [
+            39,
+            264,
+            87,
+            312
+          ],
+          "layer_order": 10,
+          "intended_area_px": 1793,
+          "visible_area_px": 1793,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0024_medium",
+    "task_type": "table_lookup",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0024_medium_table.png",
+    "question": "What is the Sold value for SKU-102?",
+    "ground_truth": "814",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": true,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold",
+        "Rating"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "662",
+          "535",
+          "322",
+          "129"
+        ],
+        [
+          "SKU-101",
+          "167",
+          "791",
+          "160",
+          "786"
+        ],
+        [
+          "SKU-102",
+          "708",
+          "697",
+          "814",
+          "881"
+        ],
+        [
+          "SKU-103",
+          "46",
+          "308",
+          "192",
+          "782"
+        ],
+        [
+          "SKU-104",
+          "529",
+          "506",
+          "96",
+          "400"
+        ],
+        [
+          "SKU-105",
+          "576",
+          "83",
+          "128",
+          "760"
+        ]
+      ],
+      "target_sku": "SKU-102",
+      "target_column": "Sold"
+    }
+  },
+  {
+    "task_id": "task_0025_medium",
+    "task_type": "bar_chart",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0025_medium_bar.png",
+    "question": "For Series A (blue bars), which category has the lowest value in this grouped bar chart?",
+    "ground_truth": "Gamma",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "grouped_multi_series",
+      "axis_scale": "offset_baseline_10_to_100",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta",
+        "Epsilon",
+        "Zeta"
+      ],
+      "values": [
+        54,
+        33,
+        32,
+        41,
+        39,
+        60
+      ],
+      "series_b_values": [
+        41,
+        36,
+        24,
+        28,
+        57,
+        70
+      ],
+      "extreme": "min"
+    }
+  },
+  {
+    "task_id": "task_0026_medium",
+    "task_type": "shape_counting",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0026_medium_shapes.png",
+    "question": "How many blue triangles are visible in this image?",
+    "ground_truth": "5",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "blue",
+      "target_shape": "triangle",
+      "alpha_transparency": 235,
+      "textured_background": true,
+      "allow_overlap": true,
+      "min_visibility_ratio": 0.75,
+      "total_objects": 9,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            141,
+            55,
+            183,
+            97
+          ],
+          "layer_order": 0,
+          "intended_area_px": 925,
+          "visible_area_px": 925,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "green",
+          "shape": "square",
+          "bbox": [
+            372,
+            235,
+            406,
+            269
+          ],
+          "layer_order": 1,
+          "intended_area_px": 1225,
+          "visible_area_px": 1225,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            191,
+            134,
+            230,
+            173
+          ],
+          "layer_order": 2,
+          "intended_area_px": 800,
+          "visible_area_px": 800,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            74,
+            232,
+            111,
+            269
+          ],
+          "layer_order": 3,
+          "intended_area_px": 1444,
+          "visible_area_px": 1444,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            311,
+            123,
+            356,
+            168
+          ],
+          "layer_order": 4,
+          "intended_area_px": 2116,
+          "visible_area_px": 1860,
+          "visible_ratio": 0.879,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "color": "red",
+          "shape": "triangle",
+          "bbox": [
+            158,
+            120,
+            193,
+            155
+          ],
+          "layer_order": 5,
+          "intended_area_px": 648,
+          "visible_area_px": 648,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_06",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            27,
+            240,
+            63,
+            276
+          ],
+          "layer_order": 6,
+          "intended_area_px": 685,
+          "visible_area_px": 685,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_07",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            289,
+            117,
+            326,
+            154
+          ],
+          "layer_order": 7,
+          "intended_area_px": 722,
+          "visible_area_px": 722,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_08",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            446,
+            159,
+            482,
+            195
+          ],
+          "layer_order": 8,
+          "intended_area_px": 685,
+          "visible_area_px": 685,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0027_medium",
+    "task_type": "table_lookup",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0027_medium_table.png",
+    "question": "What is the Sold value for SKU-100?",
+    "ground_truth": "981",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": true,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold",
+        "Rating"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "972",
+          "416",
+          "981",
+          "785"
+        ],
+        [
+          "SKU-101",
+          "554",
+          "253",
+          "45",
+          "586"
+        ],
+        [
+          "SKU-102",
+          "529",
+          "688",
+          "915",
+          "662"
+        ],
+        [
+          "SKU-103",
+          "727",
+          "630",
+          "404",
+          "555"
+        ],
+        [
+          "SKU-104",
+          "34",
+          "461",
+          "237",
+          "176"
+        ],
+        [
+          "SKU-105",
+          "865",
+          "997",
+          "971",
+          "881"
+        ]
+      ],
+      "target_sku": "SKU-100",
+      "target_column": "Sold"
+    }
+  },
+  {
+    "task_id": "task_0028_medium",
+    "task_type": "bar_chart",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0028_medium_bar.png",
+    "question": "For Series A (blue bars), which category has the highest value in this grouped bar chart?",
+    "ground_truth": "Alpha",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "grouped_multi_series",
+      "axis_scale": "offset_baseline_10_to_100",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta",
+        "Epsilon",
+        "Zeta"
+      ],
+      "values": [
+        84,
+        74,
+        83,
+        54,
+        62,
+        30
+      ],
+      "series_b_values": [
+        61,
+        72,
+        21,
+        35,
+        76,
+        66
+      ],
+      "extreme": "max"
+    }
+  },
+  {
+    "task_id": "task_0029_medium",
+    "task_type": "shape_counting",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0029_medium_shapes.png",
+    "question": "How many yellow circles are visible in this image?",
+    "ground_truth": "3",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "yellow",
+      "target_shape": "circle",
+      "alpha_transparency": 235,
+      "textured_background": true,
+      "allow_overlap": true,
+      "min_visibility_ratio": 0.75,
+      "total_objects": 11,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "red",
+          "shape": "triangle",
+          "bbox": [
+            357,
+            103,
+            397,
+            143
+          ],
+          "layer_order": 0,
+          "intended_area_px": 841,
+          "visible_area_px": 841,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            33,
+            212,
+            67,
+            246
+          ],
+          "layer_order": 1,
+          "intended_area_px": 1225,
+          "visible_area_px": 1225,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            418,
+            223,
+            457,
+            262
+          ],
+          "layer_order": 2,
+          "intended_area_px": 800,
+          "visible_area_px": 800,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "red",
+          "shape": "square",
+          "bbox": [
+            139,
+            151,
+            175,
+            187
+          ],
+          "layer_order": 3,
+          "intended_area_px": 1369,
+          "visible_area_px": 1369,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "yellow",
+          "shape": "circle",
+          "bbox": [
+            239,
+            59,
+            285,
+            105
+          ],
+          "layer_order": 4,
+          "intended_area_px": 1653,
+          "visible_area_px": 1653,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "color": "green",
+          "shape": "circle",
+          "bbox": [
+            100,
+            97,
+            136,
+            133
+          ],
+          "layer_order": 5,
+          "intended_area_px": 1009,
+          "visible_area_px": 1009,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_06",
+          "color": "yellow",
+          "shape": "circle",
+          "bbox": [
+            256,
+            276,
+            302,
+            322
+          ],
+          "layer_order": 6,
+          "intended_area_px": 1653,
+          "visible_area_px": 1653,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_07",
+          "color": "yellow",
+          "shape": "circle",
+          "bbox": [
+            172,
+            103,
+            215,
+            146
+          ],
+          "layer_order": 7,
+          "intended_area_px": 1436,
+          "visible_area_px": 1436,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_08",
+          "color": "red",
+          "shape": "square",
+          "bbox": [
+            351,
+            156,
+            389,
+            194
+          ],
+          "layer_order": 8,
+          "intended_area_px": 1521,
+          "visible_area_px": 1521,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_09",
+          "color": "red",
+          "shape": "square",
+          "bbox": [
+            281,
+            123,
+            327,
+            169
+          ],
+          "layer_order": 9,
+          "intended_area_px": 2209,
+          "visible_area_px": 2209,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_10",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            150,
+            310,
+            197,
+            357
+          ],
+          "layer_order": 10,
+          "intended_area_px": 1152,
+          "visible_area_px": 1152,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0030_medium",
+    "task_type": "table_lookup",
+    "difficulty": "medium",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0030_medium_table.png",
+    "question": "What is the Rating value for SKU-105?",
+    "ground_truth": "894",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": true,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold",
+        "Rating"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "755",
+          "553",
+          "206",
+          "826"
+        ],
+        [
+          "SKU-101",
+          "214",
+          "476",
+          "658",
+          "877"
+        ],
+        [
+          "SKU-102",
+          "877",
+          "99",
+          "332",
+          "123"
+        ],
+        [
+          "SKU-103",
+          "637",
+          "778",
+          "540",
+          "479"
+        ],
+        [
+          "SKU-104",
+          "330",
+          "71",
+          "892",
+          "504"
+        ],
+        [
+          "SKU-105",
+          "544",
+          "983",
+          "652",
+          "894"
+        ]
+      ],
+      "target_sku": "SKU-105",
+      "target_column": "Rating"
+    }
+  },
+  {
+    "task_id": "task_0031_hard",
+    "task_type": "bar_chart",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0031_hard_bar.png",
+    "question": "Which category has the highest combined stacked total (Q1 Base + Q2 Add-on) in this stacked bar chart?",
+    "ground_truth": "Eta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "stacked_multi_series",
+      "axis_scale": "stacked_cumulative",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta",
+        "Epsilon",
+        "Zeta",
+        "Eta",
+        "Theta"
+      ],
+      "values": [
+        50,
+        34,
+        49,
+        42,
+        60,
+        52,
+        62,
+        55
+      ],
+      "series_b_values": [
+        48,
+        46,
+        16,
+        50,
+        43,
+        29,
+        54,
+        41
+      ],
+      "extreme": "max"
+    }
+  },
+  {
+    "task_id": "task_0032_hard",
+    "task_type": "shape_counting",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0032_hard_shapes.png",
+    "question": "How many yellow squares are visible in this image?",
+    "ground_truth": "6",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "yellow",
+      "target_shape": "square",
+      "alpha_transparency": 215,
+      "textured_background": true,
+      "allow_overlap": true,
+      "min_visibility_ratio": 0.55,
+      "total_objects": 17,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "red",
+          "shape": "triangle",
+          "bbox": [
+            202,
+            45,
+            240,
+            83
+          ],
+          "layer_order": 0,
+          "intended_area_px": 761,
+          "visible_area_px": 761,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "amber",
+          "shape": "circle",
+          "bbox": [
+            410,
+            293,
+            451,
+            334
+          ],
+          "layer_order": 1,
+          "intended_area_px": 1304,
+          "visible_area_px": 1304,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "crimson",
+          "shape": "square",
+          "bbox": [
+            323,
+            150,
+            360,
+            187
+          ],
+          "layer_order": 2,
+          "intended_area_px": 1444,
+          "visible_area_px": 1421,
+          "visible_ratio": 0.9841,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            400,
+            75,
+            441,
+            116
+          ],
+          "layer_order": 3,
+          "intended_area_px": 1764,
+          "visible_area_px": 1746,
+          "visible_ratio": 0.9898,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            44,
+            181,
+            85,
+            222
+          ],
+          "layer_order": 4,
+          "intended_area_px": 1764,
+          "visible_area_px": 1764,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "color": "crimson",
+          "shape": "square",
+          "bbox": [
+            67,
+            297,
+            101,
+            331
+          ],
+          "layer_order": 5,
+          "intended_area_px": 1225,
+          "visible_area_px": 995,
+          "visible_ratio": 0.8122,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_06",
+          "color": "navy",
+          "shape": "square",
+          "bbox": [
+            364,
+            274,
+            397,
+            307
+          ],
+          "layer_order": 6,
+          "intended_area_px": 1156,
+          "visible_area_px": 1020,
+          "visible_ratio": 0.8824,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_07",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            195,
+            180,
+            229,
+            214
+          ],
+          "layer_order": 7,
+          "intended_area_px": 1225,
+          "visible_area_px": 1135,
+          "visible_ratio": 0.9265,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_08",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            366,
+            115,
+            408,
+            157
+          ],
+          "layer_order": 8,
+          "intended_area_px": 1849,
+          "visible_area_px": 1849,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_09",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            297,
+            260,
+            335,
+            298
+          ],
+          "layer_order": 9,
+          "intended_area_px": 1521,
+          "visible_area_px": 1489,
+          "visible_ratio": 0.979,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_10",
+          "color": "amber",
+          "shape": "square",
+          "bbox": [
+            57,
+            274,
+            89,
+            306
+          ],
+          "layer_order": 10,
+          "intended_area_px": 1089,
+          "visible_area_px": 1089,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_11",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            360,
+            165,
+            403,
+            208
+          ],
+          "layer_order": 11,
+          "intended_area_px": 1936,
+          "visible_area_px": 1936,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_12",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            168,
+            185,
+            210,
+            227
+          ],
+          "layer_order": 12,
+          "intended_area_px": 925,
+          "visible_area_px": 925,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_13",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            332,
+            291,
+            371,
+            330
+          ],
+          "layer_order": 13,
+          "intended_area_px": 1600,
+          "visible_area_px": 1600,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_14",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            88,
+            74,
+            119,
+            105
+          ],
+          "layer_order": 14,
+          "intended_area_px": 1024,
+          "visible_area_px": 1024,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_15",
+          "color": "navy",
+          "shape": "triangle",
+          "bbox": [
+            273,
+            305,
+            307,
+            339
+          ],
+          "layer_order": 15,
+          "intended_area_px": 613,
+          "visible_area_px": 613,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_16",
+          "color": "amber",
+          "shape": "circle",
+          "bbox": [
+            477,
+            48,
+            518,
+            89
+          ],
+          "layer_order": 16,
+          "intended_area_px": 1304,
+          "visible_area_px": 1304,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0033_hard",
+    "task_type": "table_lookup",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0033_hard_table.png",
+    "question": "What is the Sold value for SKU-100?",
+    "ground_truth": "857",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": true,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold",
+        "Rating",
+        "Returns"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "108",
+          "397",
+          "857",
+          "118",
+          "453"
+        ],
+        [
+          "SKU-101",
+          "945",
+          "142",
+          "45",
+          "988",
+          "327"
+        ],
+        [
+          "SKU-102",
+          "614",
+          "950",
+          "932",
+          "599",
+          "138"
+        ],
+        [
+          "SKU-103",
+          "943",
+          "221",
+          "35",
+          "540",
+          "285"
+        ],
+        [
+          "SKU-104",
+          "58",
+          "314",
+          "439",
+          "58",
+          "586"
+        ],
+        [
+          "SKU-105",
+          "340",
+          "930",
+          "734",
+          "518",
+          "776"
+        ],
+        [
+          "SKU-106",
+          "580",
+          "827",
+          "264",
+          "371",
+          "303"
+        ],
+        [
+          "SKU-107",
+          "663",
+          "694",
+          "394",
+          "983",
+          "953"
+        ],
+        [
+          "SKU-108",
+          "606",
+          "365",
+          "216",
+          "64",
+          "732"
+        ]
+      ],
+      "target_sku": "SKU-100",
+      "target_column": "Sold"
+    }
+  },
+  {
+    "task_id": "task_0034_hard",
+    "task_type": "bar_chart",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0034_hard_bar.png",
+    "question": "Which category has the lowest combined stacked total (Q1 Base + Q2 Add-on) in this stacked bar chart?",
+    "ground_truth": "Delta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "stacked_multi_series",
+      "axis_scale": "stacked_cumulative",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta",
+        "Epsilon",
+        "Zeta",
+        "Eta",
+        "Theta"
+      ],
+      "values": [
+        37,
+        21,
+        59,
+        23,
+        51,
+        42,
+        62,
+        58
+      ],
+      "series_b_values": [
+        16,
+        27,
+        24,
+        19,
+        54,
+        33,
+        52,
+        37
+      ],
+      "extreme": "min"
+    }
+  },
+  {
+    "task_id": "task_0035_hard",
+    "task_type": "shape_counting",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0035_hard_shapes.png",
+    "question": "How many navy triangles are visible in this image?",
+    "ground_truth": "5",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "navy",
+      "target_shape": "triangle",
+      "alpha_transparency": 215,
+      "textured_background": true,
+      "allow_overlap": true,
+      "min_visibility_ratio": 0.55,
+      "total_objects": 14,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "green",
+          "shape": "triangle",
+          "bbox": [
+            204,
+            276,
+            248,
+            320
+          ],
+          "layer_order": 0,
+          "intended_area_px": 1013,
+          "visible_area_px": 963,
+          "visible_ratio": 0.9506,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "green",
+          "shape": "square",
+          "bbox": [
+            247,
+            154,
+            290,
+            197
+          ],
+          "layer_order": 1,
+          "intended_area_px": 1936,
+          "visible_area_px": 1860,
+          "visible_ratio": 0.9607,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "red",
+          "shape": "circle",
+          "bbox": [
+            147,
+            289,
+            184,
+            326
+          ],
+          "layer_order": 2,
+          "intended_area_px": 1060,
+          "visible_area_px": 1059,
+          "visible_ratio": 0.9991,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "navy",
+          "shape": "triangle",
+          "bbox": [
+            285,
+            239,
+            323,
+            277
+          ],
+          "layer_order": 3,
+          "intended_area_px": 761,
+          "visible_area_px": 761,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "yellow",
+          "shape": "circle",
+          "bbox": [
+            433,
+            175,
+            475,
+            217
+          ],
+          "layer_order": 4,
+          "intended_area_px": 1373,
+          "visible_area_px": 1373,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "color": "red",
+          "shape": "triangle",
+          "bbox": [
+            401,
+            131,
+            445,
+            175
+          ],
+          "layer_order": 5,
+          "intended_area_px": 1013,
+          "visible_area_px": 1013,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_06",
+          "color": "navy",
+          "shape": "triangle",
+          "bbox": [
+            103,
+            239,
+            135,
+            271
+          ],
+          "layer_order": 6,
+          "intended_area_px": 545,
+          "visible_area_px": 545,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_07",
+          "color": "yellow",
+          "shape": "triangle",
+          "bbox": [
+            163,
+            205,
+            201,
+            243
+          ],
+          "layer_order": 7,
+          "intended_area_px": 761,
+          "visible_area_px": 761,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_08",
+          "color": "navy",
+          "shape": "triangle",
+          "bbox": [
+            138,
+            322,
+            173,
+            357
+          ],
+          "layer_order": 8,
+          "intended_area_px": 648,
+          "visible_area_px": 648,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_09",
+          "color": "red",
+          "shape": "circle",
+          "bbox": [
+            287,
+            154,
+            319,
+            186
+          ],
+          "layer_order": 9,
+          "intended_area_px": 797,
+          "visible_area_px": 797,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_10",
+          "color": "navy",
+          "shape": "triangle",
+          "bbox": [
+            108,
+            47,
+            151,
+            90
+          ],
+          "layer_order": 10,
+          "intended_area_px": 968,
+          "visible_area_px": 968,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_11",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            330,
+            268,
+            367,
+            305
+          ],
+          "layer_order": 11,
+          "intended_area_px": 1444,
+          "visible_area_px": 1444,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_12",
+          "color": "amber",
+          "shape": "circle",
+          "bbox": [
+            218,
+            182,
+            251,
+            215
+          ],
+          "layer_order": 12,
+          "intended_area_px": 848,
+          "visible_area_px": 848,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_13",
+          "color": "navy",
+          "shape": "triangle",
+          "bbox": [
+            215,
+            242,
+            258,
+            285
+          ],
+          "layer_order": 13,
+          "intended_area_px": 968,
+          "visible_area_px": 968,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0036_hard",
+    "task_type": "table_lookup",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0036_hard_table.png",
+    "question": "What is the Sold value for SKU-106?",
+    "ground_truth": "769",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": true,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold",
+        "Rating",
+        "Returns"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "390",
+          "500",
+          "91",
+          "586",
+          "162"
+        ],
+        [
+          "SKU-101",
+          "353",
+          "851",
+          "887",
+          "966",
+          "981"
+        ],
+        [
+          "SKU-102",
+          "883",
+          "449",
+          "765",
+          "695",
+          "363"
+        ],
+        [
+          "SKU-103",
+          "709",
+          "356",
+          "866",
+          "359",
+          "785"
+        ],
+        [
+          "SKU-104",
+          "534",
+          "867",
+          "459",
+          "698",
+          "245"
+        ],
+        [
+          "SKU-105",
+          "304",
+          "846",
+          "216",
+          "889",
+          "552"
+        ],
+        [
+          "SKU-106",
+          "304",
+          "527",
+          "769",
+          "624",
+          "273"
+        ],
+        [
+          "SKU-107",
+          "76",
+          "478",
+          "556",
+          "727",
+          "44"
+        ],
+        [
+          "SKU-108",
+          "971",
+          "512",
+          "682",
+          "332",
+          "52"
+        ]
+      ],
+      "target_sku": "SKU-106",
+      "target_column": "Sold"
+    }
+  },
+  {
+    "task_id": "task_0037_hard",
+    "task_type": "bar_chart",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0037_hard_bar.png",
+    "question": "Which category has the lowest combined stacked total (Q1 Base + Q2 Add-on) in this stacked bar chart?",
+    "ground_truth": "Epsilon",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "stacked_multi_series",
+      "axis_scale": "stacked_cumulative",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta",
+        "Epsilon",
+        "Zeta",
+        "Eta",
+        "Theta"
+      ],
+      "values": [
+        43,
+        51,
+        34,
+        58,
+        20,
+        46,
+        45,
+        56
+      ],
+      "series_b_values": [
+        37,
+        36,
+        40,
+        17,
+        27,
+        48,
+        19,
+        32
+      ],
+      "extreme": "min"
+    }
+  },
+  {
+    "task_id": "task_0038_hard",
+    "task_type": "shape_counting",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0038_hard_shapes.png",
+    "question": "How many blue squares are visible in this image?",
+    "ground_truth": "6",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "blue",
+      "target_shape": "square",
+      "alpha_transparency": 215,
+      "textured_background": true,
+      "allow_overlap": true,
+      "min_visibility_ratio": 0.55,
+      "total_objects": 16,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "teal",
+          "shape": "triangle",
+          "bbox": [
+            37,
+            150,
+            80,
+            193
+          ],
+          "layer_order": 0,
+          "intended_area_px": 968,
+          "visible_area_px": 968,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            197,
+            101,
+            236,
+            140
+          ],
+          "layer_order": 1,
+          "intended_area_px": 1600,
+          "visible_area_px": 1600,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            201,
+            164,
+            243,
+            206
+          ],
+          "layer_order": 2,
+          "intended_area_px": 925,
+          "visible_area_px": 825,
+          "visible_ratio": 0.8919,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            252,
+            251,
+            289,
+            288
+          ],
+          "layer_order": 3,
+          "intended_area_px": 1444,
+          "visible_area_px": 1444,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            435,
+            23,
+            475,
+            63
+          ],
+          "layer_order": 4,
+          "intended_area_px": 1681,
+          "visible_area_px": 1504,
+          "visible_ratio": 0.8947,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "color": "red",
+          "shape": "triangle",
+          "bbox": [
+            338,
+            107,
+            372,
+            141
+          ],
+          "layer_order": 5,
+          "intended_area_px": 613,
+          "visible_area_px": 613,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_06",
+          "color": "crimson",
+          "shape": "square",
+          "bbox": [
+            365,
+            52,
+            397,
+            84
+          ],
+          "layer_order": 6,
+          "intended_area_px": 1089,
+          "visible_area_px": 1089,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_07",
+          "color": "amber",
+          "shape": "square",
+          "bbox": [
+            225,
+            152,
+            261,
+            188
+          ],
+          "layer_order": 7,
+          "intended_area_px": 1369,
+          "visible_area_px": 1369,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_08",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            435,
+            259,
+            469,
+            293
+          ],
+          "layer_order": 8,
+          "intended_area_px": 1225,
+          "visible_area_px": 1225,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_09",
+          "color": "crimson",
+          "shape": "circle",
+          "bbox": [
+            444,
+            55,
+            485,
+            96
+          ],
+          "layer_order": 9,
+          "intended_area_px": 1304,
+          "visible_area_px": 1304,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_10",
+          "color": "yellow",
+          "shape": "triangle",
+          "bbox": [
+            300,
+            43,
+            337,
+            80
+          ],
+          "layer_order": 10,
+          "intended_area_px": 722,
+          "visible_area_px": 722,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_11",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            150,
+            179,
+            182,
+            211
+          ],
+          "layer_order": 11,
+          "intended_area_px": 1089,
+          "visible_area_px": 1089,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_12",
+          "color": "red",
+          "shape": "square",
+          "bbox": [
+            108,
+            46,
+            144,
+            82
+          ],
+          "layer_order": 12,
+          "intended_area_px": 1369,
+          "visible_area_px": 1369,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_13",
+          "color": "navy",
+          "shape": "triangle",
+          "bbox": [
+            94,
+            229,
+            129,
+            264
+          ],
+          "layer_order": 13,
+          "intended_area_px": 648,
+          "visible_area_px": 648,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_14",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            299,
+            192,
+            333,
+            226
+          ],
+          "layer_order": 14,
+          "intended_area_px": 1225,
+          "visible_area_px": 1225,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_15",
+          "color": "navy",
+          "shape": "triangle",
+          "bbox": [
+            2,
+            200,
+            41,
+            239
+          ],
+          "layer_order": 15,
+          "intended_area_px": 800,
+          "visible_area_px": 800,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0039_hard",
+    "task_type": "table_lookup",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0039_hard_table.png",
+    "question": "What is the Rating value for SKU-104?",
+    "ground_truth": "549",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": true,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold",
+        "Rating",
+        "Returns"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "559",
+          "996",
+          "822",
+          "813",
+          "940"
+        ],
+        [
+          "SKU-101",
+          "880",
+          "376",
+          "548",
+          "997",
+          "27"
+        ],
+        [
+          "SKU-102",
+          "514",
+          "265",
+          "814",
+          "756",
+          "892"
+        ],
+        [
+          "SKU-103",
+          "671",
+          "92",
+          "125",
+          "872",
+          "238"
+        ],
+        [
+          "SKU-104",
+          "264",
+          "674",
+          "533",
+          "549",
+          "287"
+        ],
+        [
+          "SKU-105",
+          "695",
+          "319",
+          "320",
+          "396",
+          "44"
+        ],
+        [
+          "SKU-106",
+          "396",
+          "95",
+          "452",
+          "446",
+          "382"
+        ],
+        [
+          "SKU-107",
+          "502",
+          "879",
+          "47",
+          "147",
+          "31"
+        ],
+        [
+          "SKU-108",
+          "534",
+          "757",
+          "808",
+          "594",
+          "891"
+        ]
+      ],
+      "target_sku": "SKU-104",
+      "target_column": "Rating"
+    }
+  },
+  {
+    "task_id": "task_0040_hard",
+    "task_type": "bar_chart",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0040_hard_bar.png",
+    "question": "Which category has the highest combined stacked total (Q1 Base + Q2 Add-on) in this stacked bar chart?",
+    "ground_truth": "Beta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "stacked_multi_series",
+      "axis_scale": "stacked_cumulative",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta",
+        "Epsilon",
+        "Zeta",
+        "Eta",
+        "Theta"
+      ],
+      "values": [
+        21,
+        60,
+        27,
+        64,
+        63,
+        47,
+        35,
+        29
+      ],
+      "series_b_values": [
+        21,
+        53,
+        19,
+        40,
+        20,
+        35,
+        17,
+        16
+      ],
+      "extreme": "max"
+    }
+  },
+  {
+    "task_id": "task_0041_hard",
+    "task_type": "shape_counting",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0041_hard_shapes.png",
+    "question": "How many blue squares are visible in this image?",
+    "ground_truth": "5",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "blue",
+      "target_shape": "square",
+      "alpha_transparency": 215,
+      "textured_background": true,
+      "allow_overlap": true,
+      "min_visibility_ratio": 0.55,
+      "total_objects": 16,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "amber",
+          "shape": "circle",
+          "bbox": [
+            34,
+            249,
+            71,
+            286
+          ],
+          "layer_order": 0,
+          "intended_area_px": 1060,
+          "visible_area_px": 1060,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            407,
+            134,
+            438,
+            165
+          ],
+          "layer_order": 1,
+          "intended_area_px": 1024,
+          "visible_area_px": 1024,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            461,
+            89,
+            492,
+            120
+          ],
+          "layer_order": 2,
+          "intended_area_px": 1024,
+          "visible_area_px": 1024,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "yellow",
+          "shape": "triangle",
+          "bbox": [
+            150,
+            257,
+            194,
+            301
+          ],
+          "layer_order": 3,
+          "intended_area_px": 1013,
+          "visible_area_px": 1013,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            452,
+            120,
+            483,
+            151
+          ],
+          "layer_order": 4,
+          "intended_area_px": 512,
+          "visible_area_px": 512,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "color": "crimson",
+          "shape": "circle",
+          "bbox": [
+            189,
+            122,
+            219,
+            152
+          ],
+          "layer_order": 5,
+          "intended_area_px": 709,
+          "visible_area_px": 709,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_06",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            145,
+            78,
+            182,
+            115
+          ],
+          "layer_order": 6,
+          "intended_area_px": 1444,
+          "visible_area_px": 1444,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_07",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            323,
+            186,
+            361,
+            224
+          ],
+          "layer_order": 7,
+          "intended_area_px": 1521,
+          "visible_area_px": 1521,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_08",
+          "color": "navy",
+          "shape": "square",
+          "bbox": [
+            271,
+            98,
+            312,
+            139
+          ],
+          "layer_order": 8,
+          "intended_area_px": 1764,
+          "visible_area_px": 1759,
+          "visible_ratio": 0.9972,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_09",
+          "color": "amber",
+          "shape": "triangle",
+          "bbox": [
+            217,
+            247,
+            253,
+            283
+          ],
+          "layer_order": 9,
+          "intended_area_px": 685,
+          "visible_area_px": 685,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_10",
+          "color": "blue",
+          "shape": "triangle",
+          "bbox": [
+            122,
+            226,
+            157,
+            261
+          ],
+          "layer_order": 10,
+          "intended_area_px": 648,
+          "visible_area_px": 648,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_11",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            194,
+            52,
+            224,
+            82
+          ],
+          "layer_order": 11,
+          "intended_area_px": 961,
+          "visible_area_px": 961,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_12",
+          "color": "amber",
+          "shape": "triangle",
+          "bbox": [
+            386,
+            173,
+            416,
+            203
+          ],
+          "layer_order": 12,
+          "intended_area_px": 481,
+          "visible_area_px": 481,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_13",
+          "color": "blue",
+          "shape": "square",
+          "bbox": [
+            308,
+            139,
+            338,
+            169
+          ],
+          "layer_order": 13,
+          "intended_area_px": 961,
+          "visible_area_px": 961,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_14",
+          "color": "blue",
+          "shape": "circle",
+          "bbox": [
+            418,
+            237,
+            449,
+            268
+          ],
+          "layer_order": 14,
+          "intended_area_px": 740,
+          "visible_area_px": 740,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_15",
+          "color": "teal",
+          "shape": "triangle",
+          "bbox": [
+            2,
+            53,
+            45,
+            96
+          ],
+          "layer_order": 15,
+          "intended_area_px": 968,
+          "visible_area_px": 968,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0042_hard",
+    "task_type": "table_lookup",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0042_hard_table.png",
+    "question": "What is the Rating value for SKU-103?",
+    "ground_truth": "966",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": true,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold",
+        "Rating",
+        "Returns"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "50",
+          "693",
+          "792",
+          "524",
+          "976"
+        ],
+        [
+          "SKU-101",
+          "504",
+          "347",
+          "433",
+          "509",
+          "341"
+        ],
+        [
+          "SKU-102",
+          "59",
+          "914",
+          "342",
+          "180",
+          "609"
+        ],
+        [
+          "SKU-103",
+          "92",
+          "385",
+          "523",
+          "966",
+          "455"
+        ],
+        [
+          "SKU-104",
+          "956",
+          "508",
+          "292",
+          "861",
+          "792"
+        ],
+        [
+          "SKU-105",
+          "959",
+          "502",
+          "678",
+          "973",
+          "214"
+        ],
+        [
+          "SKU-106",
+          "845",
+          "215",
+          "537",
+          "447",
+          "392"
+        ],
+        [
+          "SKU-107",
+          "648",
+          "194",
+          "761",
+          "98",
+          "704"
+        ],
+        [
+          "SKU-108",
+          "532",
+          "13",
+          "237",
+          "12",
+          "457"
+        ]
+      ],
+      "target_sku": "SKU-103",
+      "target_column": "Rating"
+    }
+  },
+  {
+    "task_id": "task_0043_hard",
+    "task_type": "bar_chart",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0043_hard_bar.png",
+    "question": "Which category has the lowest combined stacked total (Q1 Base + Q2 Add-on) in this stacked bar chart?",
+    "ground_truth": "Eta",
+    "answer_type": "exact_string",
+    "metadata": {
+      "chart_variant": "stacked_multi_series",
+      "axis_scale": "stacked_cumulative",
+      "labels": [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta",
+        "Epsilon",
+        "Zeta",
+        "Eta",
+        "Theta"
+      ],
+      "values": [
+        61,
+        35,
+        34,
+        57,
+        22,
+        23,
+        38,
+        25
+      ],
+      "series_b_values": [
+        35,
+        41,
+        53,
+        22,
+        52,
+        39,
+        21,
+        44
+      ],
+      "extreme": "min"
+    }
+  },
+  {
+    "task_id": "task_0044_hard",
+    "task_type": "shape_counting",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0044_hard_shapes.png",
+    "question": "How many amber squares are visible in this image?",
+    "ground_truth": "7",
+    "answer_type": "integer",
+    "metadata": {
+      "canvas_size": [
+        520,
+        380
+      ],
+      "target_color": "amber",
+      "target_shape": "square",
+      "alpha_transparency": 215,
+      "textured_background": true,
+      "allow_overlap": true,
+      "min_visibility_ratio": 0.55,
+      "total_objects": 14,
+      "objects": [
+        {
+          "object_id": "obj_00",
+          "color": "amber",
+          "shape": "square",
+          "bbox": [
+            86,
+            250,
+            116,
+            280
+          ],
+          "layer_order": 0,
+          "intended_area_px": 961,
+          "visible_area_px": 961,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_01",
+          "color": "amber",
+          "shape": "square",
+          "bbox": [
+            363,
+            65,
+            395,
+            97
+          ],
+          "layer_order": 1,
+          "intended_area_px": 1089,
+          "visible_area_px": 1089,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_02",
+          "color": "crimson",
+          "shape": "square",
+          "bbox": [
+            307,
+            182,
+            346,
+            221
+          ],
+          "layer_order": 2,
+          "intended_area_px": 1600,
+          "visible_area_px": 1600,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_03",
+          "color": "amber",
+          "shape": "square",
+          "bbox": [
+            443,
+            53,
+            476,
+            86
+          ],
+          "layer_order": 3,
+          "intended_area_px": 1156,
+          "visible_area_px": 1156,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_04",
+          "color": "yellow",
+          "shape": "square",
+          "bbox": [
+            288,
+            121,
+            325,
+            158
+          ],
+          "layer_order": 4,
+          "intended_area_px": 1444,
+          "visible_area_px": 1444,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_05",
+          "color": "crimson",
+          "shape": "circle",
+          "bbox": [
+            361,
+            262,
+            397,
+            298
+          ],
+          "layer_order": 5,
+          "intended_area_px": 1009,
+          "visible_area_px": 1009,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_06",
+          "color": "amber",
+          "shape": "square",
+          "bbox": [
+            374,
+            141,
+            414,
+            181
+          ],
+          "layer_order": 6,
+          "intended_area_px": 1681,
+          "visible_area_px": 1681,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_07",
+          "color": "teal",
+          "shape": "square",
+          "bbox": [
+            419,
+            137,
+            451,
+            169
+          ],
+          "layer_order": 7,
+          "intended_area_px": 1089,
+          "visible_area_px": 1089,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_08",
+          "color": "amber",
+          "shape": "square",
+          "bbox": [
+            147,
+            96,
+            187,
+            136
+          ],
+          "layer_order": 8,
+          "intended_area_px": 1681,
+          "visible_area_px": 1681,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_09",
+          "color": "amber",
+          "shape": "circle",
+          "bbox": [
+            328,
+            246,
+            362,
+            280
+          ],
+          "layer_order": 9,
+          "intended_area_px": 901,
+          "visible_area_px": 901,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_10",
+          "color": "amber",
+          "shape": "square",
+          "bbox": [
+            174,
+            259,
+            208,
+            293
+          ],
+          "layer_order": 10,
+          "intended_area_px": 1225,
+          "visible_area_px": 851,
+          "visible_ratio": 0.6947,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_11",
+          "color": "crimson",
+          "shape": "circle",
+          "bbox": [
+            447,
+            221,
+            483,
+            257
+          ],
+          "layer_order": 11,
+          "intended_area_px": 1009,
+          "visible_area_px": 1009,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_12",
+          "color": "amber",
+          "shape": "circle",
+          "bbox": [
+            60,
+            305,
+            102,
+            347
+          ],
+          "layer_order": 12,
+          "intended_area_px": 1373,
+          "visible_area_px": 1373,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        },
+        {
+          "object_id": "obj_13",
+          "color": "amber",
+          "shape": "square",
+          "bbox": [
+            150,
+            258,
+            184,
+            292
+          ],
+          "layer_order": 13,
+          "intended_area_px": 1225,
+          "visible_area_px": 1225,
+          "visible_ratio": 1.0,
+          "is_identifiable": true
+        }
+      ]
+    }
+  },
+  {
+    "task_id": "task_0045_hard",
+    "task_type": "table_lookup",
+    "difficulty": "hard",
+    "image_path": "live_scale_45\\run_1_seed_42\\task_0045_hard_table.png",
+    "question": "What is the Returns value for SKU-100?",
+    "ground_truth": "454",
+    "answer_type": "integer",
+    "metadata": {
+      "merged_group_banner": true,
+      "skew_degrees": 0.0,
+      "columns": [
+        "Item",
+        "Stock",
+        "Price",
+        "Sold",
+        "Rating",
+        "Returns"
+      ],
+      "rows": [
+        [
+          "SKU-100",
+          "126",
+          "505",
+          "636",
+          "854",
+          "454"
+        ],
+        [
+          "SKU-101",
+          "388",
+          "851",
+          "570",
+          "524",
+          "567"
+        ],
+        [
+          "SKU-102",
+          "386",
+          "81",
+          "485",
+          "635",
+          "644"
+        ],
+        [
+          "SKU-103",
+          "429",
+          "666",
+          "105",
+          "83",
+          "115"
+        ],
+        [
+          "SKU-104",
+          "778",
+          "597",
+          "640",
+          "452",
+          "935"
+        ],
+        [
+          "SKU-105",
+          "686",
+          "473",
+          "963",
+          "393",
+          "186"
+        ],
+        [
+          "SKU-106",
+          "460",
+          "917",
+          "417",
+          "157",
+          "520"
+        ],
+        [
+          "SKU-107",
+          "39",
+          "591",
+          "81",
+          "922",
+          "205"
+        ],
+        [
+          "SKU-108",
+          "122",
+          "596",
+          "879",
+          "92",
+          "56"
+        ]
+      ],
+      "target_sku": "SKU-100",
+      "target_column": "Returns"
+    }
+  }
+]
