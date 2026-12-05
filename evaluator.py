@@ -469,7 +469,7 @@ def query_zai(
                 ],
             },
         ],
-        "max_tokens": 96,
+        "max_tokens": 512,
         "temperature": 0.0,
     }
     headers = {
@@ -527,7 +527,7 @@ def query_mistral(
                 "role": "user",
                 "content": [
                     {"type": "text", "text": build_strict_json_prompt(question)},
-                    {"type": "image_url", "image_url": f"data:image/png;base64,{b64}"},
+                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
                 ],
             }
         ],
@@ -710,9 +710,18 @@ def query_multimodal_model(
     raise ValueError(f"Unrecognized resolved provider: {resolved}")
 
 
-def preflight_single_image_test(models: list[str], manifest_path: str = "live_scale_45/run_1_seed_42/manifest.json") -> list[dict]:
+def preflight_single_image_test(models: list[str], manifest_path: str = "live_scale_105/run_1_seed_42/manifest.json") -> list[dict]:
     """Tests each candidate model on 1 image before spending quota on a full benchmark run."""
-    with open(manifest_path, "r", encoding="utf-8") as f:
+    m_path = Path(manifest_path)
+    if not m_path.exists():
+        fallback = Path("live_scale_45/run_1_seed_42/manifest.json")
+        if fallback.exists():
+            m_path = fallback
+        else:
+            m_path.parent.mkdir(parents=True, exist_ok=True)
+            generate_stratified_dataset(easy_count=35, medium_count=35, hard_count=35, output_dir=str(m_path.parent), seed=42)
+
+    with open(m_path, "r", encoding="utf-8") as f:
         sample = json.load(f)[0]
     checks = []
     for m in models:
@@ -888,7 +897,7 @@ def evaluate_dataset(
                         "message": str(exc),
                     },
                 }
-            default_delay = 1.5 if resolved_provider in ("zai", "mistral", "cloudflare") else (2.5 if resolved_provider == "groq" else 0.5)
+            default_delay = 1.5 if resolved_provider in ("zai", "mistral", "cloudflare") else (2.5 if resolved_provider == "groq" else 4.2)
             delay = request_delay_sec if request_delay_sec is not None else default_delay
             time.sleep(delay)
 
@@ -1228,7 +1237,7 @@ def compare_models(
     dry_run: bool = False,
     timeout_sec: float = 30.0,
     max_retries: int = 3,
-    auto_generate_count: int = 30,
+    auto_generate_count: int = 105,
     verify_registry: bool = True,
 ) -> dict:
     m_path = Path(manifest_path)
@@ -1245,7 +1254,6 @@ def compare_models(
     target_models = models or [
         "gemini-3.5-flash-lite",
         "cloudflare/@cf/meta/llama-3.2-11b-vision-instruct",
-        "zai/glm-4.6v-flash",
     ]
     leaderboard = []
 
@@ -1309,11 +1317,11 @@ def compare_models(
 
 def benchmark_models_repeated(
     models: list[str] | None = None,
-    easy_count: int = 15,
-    medium_count: int = 15,
-    hard_count: int = 15,
+    easy_count: int = 35,
+    medium_count: int = 35,
+    hard_count: int = 35,
     runs: int = 3,
-    output_dir: str = "live_scale_45",
+    output_dir: str = "live_scale_105",
     report_path: str = "submission_artifacts/live_multimodel_scale_report.json",
     dry_run: bool = False,
     timeout_sec: float = 30.0,
@@ -1325,7 +1333,6 @@ def benchmark_models_repeated(
     target_models = models or [
         "gemini-3.5-flash-lite",
         "cloudflare/@cf/meta/llama-3.2-11b-vision-instruct",
-        "zai/glm-4.6v-flash",
     ]
     base_dir = Path(output_dir)
     base_dir.mkdir(parents=True, exist_ok=True)
@@ -1470,7 +1477,7 @@ def generate_comparison_dashboard_md(
     report_path: str = "submission_artifacts/live_multimodel_scale_report.json",
     output_md: str = "submission_artifacts/comparison_dashboard.md",
 ) -> str:
-    """Generates a Markdown dashboard explicitly separating generation, validation, model evaluation, and accuracy."""
+    """Generates a Markdown dashboard explicitly separating generation, validation, model evaluation, and both SD metrics."""
     data = json.loads(Path(report_path).read_text(encoding="utf-8"))
     lines = [
         "# Live Multimodal Benchmark Comparison Dashboard",
@@ -1478,8 +1485,8 @@ def generate_comparison_dashboard_md(
         f"- **Evaluation Type:** `{data.get('evaluation_type')}`",
         f"- **UTC Timestamp:** `{data.get('utc_timestamp')}`",
         "",
-        "| Model | Identity Status | Runs | Generated | Validated | Evaluated | Correct | Visual Mistakes | Format Errors | API/ID Errors | Model Acc (Correct/Evaluated) | 95% Wilson CI | Avg Latency (ms) |",
-        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Model | Identity Status | Runs | Generated | Validated | Evaluated | Correct | Visual Mistakes | Format Errors | API/ID Errors | Model Acc (Correct/Evaluated) | Pooled Model-Accuracy SD | Across-Run SD | 95% Wilson CI | Avg Latency (ms) |",
+        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for m in data.get("models_benchmarked", []):
         funnel = m.get("pipeline_funnel", {})
@@ -1492,18 +1499,18 @@ def generate_comparison_dashboard_md(
         api = funnel.get("3b_api_or_identity_failures", m.get("total_api_or_identity_errors", 0))
 
         acc = m.get("mean_model_accuracy_pct")
-        std = m.get("std_dev_model_accuracy_pct")
-        if acc is None:
-            acc_str = "N/A"
-        elif std is not None:
-            acc_str = f"{acc}% (±{std}%)"
-        else:
-            acc_str = f"{acc}% (N/A, 1 run)"
+        acc_str = f"{acc}%" if acc is not None else "N/A"
+
+        model_sd = m.get("std_dev_model_accuracy_pct")
+        model_sd_str = f"±{model_sd}%" if model_sd is not None else "N/A (1 run)"
+
+        run_sd = m.get("std_dev_across_runs_pct")
+        run_sd_str = f"±{run_sd}%" if run_sd is not None else "N/A (1 run)"
 
         ci = m.get("pooled_model_accuracy_ci_95_pct") or [0.0, 0.0]
         lines.append(
             f"| `{m['model_requested']}` | `{m.get('model_identity_status', 'UNKNOWN')}` | {m['runs_completed']} | "
-            f"{gen} | {val} | {evl} | {cor} | {vis} | {fmt} | {api} | {acc_str} | [{ci[0]}%, {ci[1]}%] | {m['mean_latency_ms']} |"
+            f"{gen} | {val} | {evl} | {cor} | {vis} | {fmt} | {api} | {acc_str} | {model_sd_str} | {run_sd_str} | [{ci[0]}%, {ci[1]}%] | {m['mean_latency_ms']} |"
         )
 
     content = "\n".join(lines) + "\n"
