@@ -113,9 +113,10 @@ docker run --rm visual-task-factory:latest | Tee-Object -FilePath "submission_ar
 
 ## Reports & Audit Bundle
 
+- **Independent Visual Validation Report (JSON):** [`submission_artifacts/independent_visual_validation_report.json`](submission_artifacts/independent_visual_validation_report.json)
 - **Comparison Dashboard:** [`submission_artifacts/comparison_dashboard.md`](submission_artifacts/comparison_dashboard.md)
 - **Live 3× Multi-Provider Scale Report (JSON):** [`submission_artifacts/live_multimodel_scale_report.json`](submission_artifacts/live_multimodel_scale_report.json)
-- **Auditable Manifest, 45 PNGs & Raw Replies:** [`submission_artifacts/audit_bundle/`](submission_artifacts/audit_bundle/)
+- **Auditable Manifest, PNGs & Raw Replies:** [`submission_artifacts/audit_bundle/`](submission_artifacts/audit_bundle/)
 - **Mutation Testing Report (13/13 Mutants):** [`submission_artifacts/mutation_testing_report.json`](submission_artifacts/mutation_testing_report.json)
 - **Windows Pytest Log:** [`submission_artifacts/validation_test_log.txt`](submission_artifacts/validation_test_log.txt)
 - **Docker Execution Log:** [`submission_artifacts/docker_execution_log.txt`](submission_artifacts/docker_execution_log.txt)
