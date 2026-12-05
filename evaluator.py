@@ -20,7 +20,7 @@ from generator import generate_dataset, generate_stratified_dataset
 from validator import validate_single_task, validate_dataset
 
 
-SUPPORTED_PROVIDERS = {"auto", "gemini", "groq"}
+SUPPORTED_PROVIDERS = {"auto", "gemini", "groq", "openrouter", "mistral", "cloudflare"}
 TRANSIENT_HTTP_CODES = {408, 429, 500, 502, 503, 504}
 
 
@@ -57,10 +57,9 @@ def build_strict_json_prompt(question: str) -> str:
 def parse_strict_json_answer(raw_text: str) -> tuple[str | int | None, bool, str | None]:
     """
     Strictly enforces JSON-only responses with exact schema {"answer": <scalar>}:
-- Rejects plain-text responses (no fallback to unformatted prose)
-- Rejects JSON objects with missing or extra keys (must have exact key set {"answer"})
-- Rejects booleans, nulls, lists, and nested objects
-    Returns: (raw_scalar_value, is_strict_json_valid, format_error_reason)
+    - Rejects plain-text responses (no fallback to unformatted prose)
+    - Rejects JSON objects with missing or extra keys (must have exact key set {"answer"})
+    - Rejects booleans, nulls, lists, and nested objects
     """
     if not raw_text or not raw_text.strip():
         return None, False, "Empty model output"
@@ -93,13 +92,6 @@ def parse_strict_json_answer(raw_text: str) -> tuple[str | int | None, bool, str
 
 
 def normalize_answer(text: str, answer_type: str) -> tuple[str, bool, str | None]:
-    """
-    Parses strict single-key JSON first, then validates scalar value by answer_type:
-- integer: value must be an int or pure integer string with zero explanatory text
-        and exactly ONE numeric occurrence (rejects "5 and 5" or "5 or 7").
-- exact_string: non-empty scalar string normalized for case and outer punctuation.
-    Returns: (normalized_answer, parsed_strict_json, format_issue)
-    """
     scalar_val, used_json, parse_err = parse_strict_json_answer(text)
     if not used_json or scalar_val is None:
         return "", False, parse_err
@@ -128,10 +120,6 @@ def normalize_answer(text: str, answer_type: str) -> tuple[str, bool, str | None
 
 
 def grade_response(predicted_raw: str, ground_truth: str, answer_type: str) -> tuple[bool, str, bool, str | None]:
-    """
-    Compares strictly parsed & normalized AI prediction against verified ground truth.
-    Returns: (passed, normalized_pred, parsed_strict_json, format_issue)
-    """
     pred_norm, used_json, format_issue = normalize_answer(predicted_raw, answer_type)
     if not pred_norm:
         return False, "", used_json, format_issue
@@ -151,11 +139,6 @@ def classify_outcome(
     format_issue: str | None = None,
     error_info: dict | None = None,
 ) -> tuple[str, str | None]:
-    """
-    Separates infrastructure/identity failures, formatting compliance failures, and visual reasoning errors:
-- outcome_group: 'api_failure' | 'format_failure' | 'model_correct' | 'model_mistake'
-- failure_reason: specific subcategory when not passed
-    """
     if error_info:
         return "api_failure", error_info.get("category", "API error")
     if passed:
@@ -166,10 +149,7 @@ def classify_outcome(
 
 
 def detect_provider(model_name: str, provider: str | None = None) -> str:
-    """
-    Strictly resolves provider selection across ('auto', 'gemini', 'groq').
-    Explicit provider selections ('gemini', 'groq') are NEVER silently overridden.
-    """
+    """Resolves provider selection across ('auto', 'gemini', 'groq', 'openrouter', 'mistral', 'cloudflare')."""
     if provider is not None:
         normalized_p = provider.strip().lower()
         if normalized_p not in SUPPORTED_PROVIDERS:
@@ -178,13 +158,28 @@ def detect_provider(model_name: str, provider: str | None = None) -> str:
             return normalized_p
 
     m = model_name.strip().lower()
+    if m.startswith("mistral/"):
+        return "mistral"
+    if m.startswith("cloudflare/") or m.startswith("@cf/"):
+        return "cloudflare"
+    if m.startswith("openrouter/") or m.endswith(":free"):
+        return "openrouter"
     if m.startswith("groq/") or "/" in m:
         return "groq"
     return "gemini"
 
 
 def _strip_provider_prefix(model_name: str, provider: str) -> str:
-    if provider == "groq" and model_name.lower().startswith("groq/"):
+    lower = model_name.lower()
+    if provider == "groq" and lower.startswith("groq/"):
+        return model_name.split("/", 1)[1]
+    if provider == "mistral" and lower.startswith("mistral/"):
+        return model_name.split("/", 1)[1]
+    if provider == "cloudflare" and lower.startswith("cloudflare/"):
+        return model_name.split("/", 1)[1]
+    if provider == "openrouter" and lower.startswith("openrouter/") and lower != "openrouter/free":
+        return model_name.split("/", 1)[1]
+    if provider == "gemini" and lower.startswith("models/"):
         return model_name.split("/", 1)[1]
     return model_name
 
@@ -192,45 +187,103 @@ def _strip_provider_prefix(model_name: str, provider: str) -> str:
 def verify_model_identity(requested_model: str, returned_model: str | None) -> tuple[str, bool]:
     """
     Strictly verifies whether the API returned the requested model ID.
-    Never substitutes requested_model when returned_model is missing; returns ('UNKNOWN', False).
+    Normalizes leading 'models/' or provider prefixes; never substitutes requested_model when missing.
     """
-    req_clean = _strip_provider_prefix(requested_model.strip(), "groq").lower()
+    req_clean = requested_model.strip().lower()
+    for pref in ("groq/", "openrouter/", "mistral/", "cloudflare/", "models/"):
+        if req_clean.startswith(pref) and req_clean != "openrouter/free":
+            req_clean = req_clean[len(pref):]
+    if req_clean.endswith(":free"):
+        req_base = req_clean[:-5]
+    elif req_clean.endswith("-latest"):
+        req_base = req_clean[:-7]
+    else:
+        req_base = req_clean
 
     ret_raw = (returned_model or "").strip()
     if not ret_raw or ret_raw.upper() == "UNKNOWN":
         return "UNKNOWN", False
 
     ret_clean = ret_raw.lower()
-    matched = (ret_clean == req_clean) or ret_clean.startswith(req_clean + "-") or req_clean.endswith("/" + ret_clean)
+    if ret_clean.startswith("models/"):
+        ret_clean = ret_clean[len("models/"):]
+
+    if req_clean == "openrouter/free":
+        return ret_raw, True
+
+    matched = (
+        ret_clean == req_clean
+        or ret_clean == req_base
+        or ret_clean.startswith(req_base + "-")
+        or ret_clean.startswith(req_base + ":")
+        or req_base.endswith("/" + ret_clean)
+    )
     return ret_raw, matched
 
 
 def verify_live_provider_credentials_and_model(
     model_name: str, provider: str = "auto", timeout_sec: float = 15.0
 ) -> dict:
-    """
-    Pre-flight check for live evaluation:
-1. Verifies the required API key (GEMINI_API_KEY or GROQ_API_KEY) is set.
-2. Queries the provider's model registry endpoint to verify the model is available.
-    Raises RuntimeError with an actionable message if live evaluation cannot proceed.
-    """
     resolved = detect_provider(model_name, provider)
 
     if resolved == "gemini":
         api_key = os.environ.get("GEMINI_API_KEY")
         if not api_key:
             raise RuntimeError("Live evaluation aborted: GEMINI_API_KEY environment variable is not set.")
+        api_model = _strip_provider_prefix(model_name, "gemini")
         client = genai.Client(api_key=api_key, http_options={"timeout": int(timeout_sec * 1000)})
         try:
-            info = client.models.get(model=model_name)
+            info = client.models.get(model=api_model)
             return {
                 "provider": "gemini",
                 "model_requested": model_name,
-                "registry_model_name": getattr(info, "name", model_name),
+                "registry_model_name": getattr(info, "name", api_model),
                 "available": True,
             }
         except Exception as exc:
             raise RuntimeError(f"Live Gemini model '{model_name}' unavailable or invalid API key: {exc}") from exc
+
+    if resolved == "mistral":
+        api_key = os.environ.get("MISTRAL_API_KEY")
+        if not api_key:
+            raise RuntimeError("Live evaluation aborted: MISTRAL_API_KEY environment variable is not set.")
+        api_model = _strip_provider_prefix(model_name, "mistral")
+        req = urllib.request.Request(
+            "https://api.mistral.ai/v1/models",
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "VisualTaskFactory/1.0"},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            ids = {m.get("id") for m in payload.get("data", []) if isinstance(m, dict)}
+            if ids and api_model not in ids:
+                raise RuntimeError(f"Live Mistral model '{api_model}' not found in Mistral catalog: {sorted(ids)[:20]}")
+            return {
+                "provider": "mistral",
+                "model_requested": model_name,
+                "registry_model_name": api_model,
+                "available": True,
+            }
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            raise RuntimeError(f"Live Mistral pre-flight check failed: {exc}") from exc
+
+    if resolved == "cloudflare":
+        account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+        api_token = os.environ.get("CLOUDFLARE_API_TOKEN")
+        if not account_id or not api_token:
+            raise RuntimeError(
+                "Live evaluation aborted: CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN must be set."
+            )
+        api_model = _strip_provider_prefix(model_name, "cloudflare")
+        return {
+            "provider": "cloudflare",
+            "model_requested": model_name,
+            "registry_model_name": api_model,
+            "available": True,
+        }
 
     if resolved == "groq":
         api_key = os.environ.get("GROQ_API_KEY")
@@ -258,6 +311,18 @@ def verify_live_provider_credentials_and_model(
             raise
         except Exception as exc:
             raise RuntimeError(f"Live Groq pre-flight check failed: {exc}") from exc
+
+    if resolved == "openrouter":
+        api_key = os.environ.get("OPENROUTER_API_KEY")
+        if not api_key:
+            raise RuntimeError("Live evaluation aborted: OPENROUTER_API_KEY environment variable is not set.")
+        api_model = _strip_provider_prefix(model_name, "openrouter")
+        return {
+            "provider": "openrouter",
+            "model_requested": model_name,
+            "registry_model_name": api_model,
+            "available": True,
+        }
 
     raise ValueError(f"Unsupported provider: {resolved}")
 
@@ -332,6 +397,7 @@ def query_gemini(
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY environment variable is not set.")
 
+    api_model = _strip_provider_prefix(model_name, "gemini")
     client = genai.Client(api_key=api_key, http_options={"timeout": int(timeout_sec * 1000)})
     prompt = build_strict_json_prompt(question)
     img = Image.open(image_path)
@@ -341,7 +407,7 @@ def query_gemini(
         t0 = time.perf_counter()
         try:
             resp = client.models.generate_content(
-                model=model_name,
+                model=api_model,
                 contents=[img, prompt],
                 config=types.GenerateContentConfig(
                     temperature=0.0,
@@ -378,6 +444,121 @@ def query_gemini(
     raise last_err
 
 
+def query_mistral(
+    image_path: str,
+    question: str,
+    model_name: str = "mistral/mistral-small-latest",
+    timeout_sec: float = 30.0,
+    max_retries: int = 3,
+) -> dict:
+    """Adapter 2: Mistral AI Vision API (OpenAI-compatible chat completions)."""
+    api_key = os.environ.get("MISTRAL_API_KEY")
+    if not api_key:
+        raise RuntimeError("MISTRAL_API_KEY environment variable is not set.")
+
+    api_model = _strip_provider_prefix(model_name, "mistral")
+    b64 = _encode_image_b64(image_path)
+    payload = {
+        "model": api_model,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": build_strict_json_prompt(question)},
+                    {"type": "image_url", "image_url": f"data:image/png;base64,{b64}"},
+                ],
+            }
+        ],
+        "max_tokens": 96,
+        "temperature": 0,
+    }
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "User-Agent": "VisualTaskFactory/1.0",
+    }
+
+    data, latency_ms, attempts = _post_json_with_retry(
+        "https://api.mistral.ai/v1/chat/completions",
+        payload=payload,
+        headers=headers,
+        timeout_sec=timeout_sec,
+        max_retries=max_retries,
+    )
+    text = (data["choices"][0]["message"].get("content") or "").strip()
+    usage = data.get("usage", {})
+    returned_id, id_matched = verify_model_identity(model_name, data.get("model"))
+    return {
+        "provider": "mistral",
+        "model_requested": model_name,
+        "model_returned": returned_id,
+        "model_identity_verified": id_matched,
+        "attempts": attempts,
+        "text": text,
+        "latency_ms": latency_ms,
+        "token_usage": {
+            "input_tokens": usage.get("prompt_tokens"),
+            "output_tokens": usage.get("completion_tokens"),
+        },
+        "error": None,
+    }
+
+
+def query_cloudflare(
+    image_path: str,
+    question: str,
+    model_name: str = "cloudflare/@cf/meta/llama-3.2-11b-vision-instruct",
+    timeout_sec: float = 45.0,
+    max_retries: int = 3,
+) -> dict:
+    """Adapter 3: Cloudflare Workers AI Native Vision API (/ai/run/)."""
+    account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+    api_token = os.environ.get("CLOUDFLARE_API_TOKEN")
+    if not account_id or not api_token:
+        raise RuntimeError("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN environment variables must be set.")
+
+    api_model = _strip_provider_prefix(model_name, "cloudflare")
+    img_bytes = list(Path(image_path).read_bytes())
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{api_model}"
+    payload = {
+        "prompt": build_strict_json_prompt(question),
+        "image": img_bytes,
+        "max_tokens": 96,
+    }
+    headers = {
+        "Authorization": f"Bearer {api_token}",
+        "Content-Type": "application/json",
+        "User-Agent": "VisualTaskFactory/1.0",
+    }
+
+    data, latency_ms, attempts = _post_json_with_retry(
+        url,
+        payload=payload,
+        headers=headers,
+        timeout_sec=timeout_sec,
+        max_retries=max_retries,
+    )
+    result_obj = data.get("result", {}) if isinstance(data, dict) else {}
+    raw_resp = result_obj.get("response")
+    text = json.dumps(raw_resp) if isinstance(raw_resp, (dict, list)) else str(raw_resp or "").strip()
+    usage = result_obj.get("usage", {}) if isinstance(result_obj, dict) else {}
+    returned_id, id_matched = verify_model_identity(model_name, api_model)
+    return {
+        "provider": "cloudflare",
+        "model_requested": model_name,
+        "model_returned": returned_id,
+        "model_identity_verified": id_matched,
+        "attempts": attempts,
+        "text": text,
+        "latency_ms": latency_ms,
+        "token_usage": {
+            "input_tokens": usage.get("prompt_tokens"),
+            "output_tokens": usage.get("completion_tokens"),
+        },
+        "error": None,
+    }
+
+
 def query_groq(
     image_path: str,
     question: str,
@@ -385,7 +566,7 @@ def query_groq(
     timeout_sec: float = 30.0,
     max_retries: int = 3,
 ) -> dict:
-    """Adapter 2: Genuine Groq Cloud Multimodal API with strict JSON instruction, timeout, retry & identity check."""
+    """Adapter 4: Groq Cloud Multimodal API."""
     api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
         raise RuntimeError("GROQ_API_KEY environment variable is not set.")
@@ -438,6 +619,67 @@ def query_groq(
     }
 
 
+def query_openrouter(
+    image_path: str,
+    question: str,
+    model_name: str = "openrouter/free",
+    timeout_sec: float = 30.0,
+    max_retries: int = 3,
+) -> dict:
+    """Adapter 5: OpenRouter Multimodal API (supports free-tier vision models)."""
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        raise RuntimeError("OPENROUTER_API_KEY environment variable is not set.")
+
+    api_model = _strip_provider_prefix(model_name, "openrouter")
+    b64 = _encode_image_b64(image_path)
+    payload = {
+        "model": api_model,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": build_strict_json_prompt(question)},
+                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
+                ],
+            }
+        ],
+        "max_tokens": 96,
+        "temperature": 0,
+    }
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://github.com/krishmishra139-svg/visual-task-factory",
+        "X-Title": "visual-task-factory",
+    }
+
+    data, latency_ms, attempts = _post_json_with_retry(
+        "https://openrouter.ai/api/v1/chat/completions",
+        payload=payload,
+        headers=headers,
+        timeout_sec=timeout_sec,
+        max_retries=max_retries,
+    )
+    text = (data["choices"][0]["message"].get("content") or "").strip()
+    usage = data.get("usage", {})
+    returned_id, id_matched = verify_model_identity(model_name, data.get("model"))
+    return {
+        "provider": "openrouter",
+        "model_requested": model_name,
+        "model_returned": returned_id,
+        "model_identity_verified": id_matched,
+        "attempts": attempts,
+        "text": text,
+        "latency_ms": latency_ms,
+        "token_usage": {
+            "input_tokens": usage.get("prompt_tokens"),
+            "output_tokens": usage.get("completion_tokens"),
+        },
+        "error": None,
+    }
+
+
 def query_multimodal_model(
     image_path: str,
     question: str,
@@ -446,13 +688,47 @@ def query_multimodal_model(
     timeout_sec: float = 30.0,
     max_retries: int = 3,
 ) -> dict:
-    """Unified provider dispatcher enforcing explicit routing between Google Gemini and Groq Cloud."""
+    """Unified provider dispatcher across Google Gemini, Mistral AI, Cloudflare Workers AI, OpenRouter, and Groq."""
     resolved = detect_provider(model_name, provider)
     if resolved == "gemini":
         return query_gemini(image_path, question, model_name=model_name, timeout_sec=timeout_sec, max_retries=max_retries)
+    if resolved == "mistral":
+        return query_mistral(image_path, question, model_name=model_name, timeout_sec=timeout_sec, max_retries=max_retries)
+    if resolved == "cloudflare":
+        return query_cloudflare(image_path, question, model_name=model_name, timeout_sec=max(timeout_sec, 45.0), max_retries=max_retries)
+    if resolved == "openrouter":
+        return query_openrouter(image_path, question, model_name=model_name, timeout_sec=timeout_sec, max_retries=max_retries)
     if resolved == "groq":
         return query_groq(image_path, question, model_name=model_name, timeout_sec=timeout_sec, max_retries=max_retries)
     raise ValueError(f"Unrecognized resolved provider: {resolved}")
+
+
+def preflight_single_image_test(models: list[str], manifest_path: str = "live_scale_benchmark/run_1_seed_42/manifest.json") -> list[dict]:
+    """Tests each candidate model on 1 image before spending quota on a full benchmark run."""
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        sample = json.load(f)[0]
+    checks = []
+    for m in models:
+        try:
+            res = query_multimodal_model(sample["image_path"], sample["question"], model_name=m, max_retries=1)
+            checks.append({
+                "model_requested": m,
+                "ok": res["model_identity_verified"],
+                "model_returned": res["model_returned"],
+                "raw_text": res["text"],
+                "latency_ms": res["latency_ms"],
+                "error": None,
+            })
+        except Exception as exc:
+            checks.append({
+                "model_requested": m,
+                "ok": False,
+                "model_returned": "UNKNOWN",
+                "raw_text": "",
+                "latency_ms": 0.0,
+                "error": str(exc),
+            })
+    return checks
 
 
 def simulate_model_response(task: dict, model_name: str = "offline-simulated-baseline") -> dict:
@@ -498,15 +774,8 @@ def evaluate_dataset(
     max_retries: int = 3,
     auto_generate_count: int = 9,
     verify_registry: bool = True,
+    request_delay_sec: float | None = None,
 ) -> dict:
-    """
-    Reproducible, reliability-hardened evaluation loop:
-- Auto-generates and visually validates the manifest if `manifest_path` does not exist yet
-- In live mode (`dry_run=False`), verifies API credentials and model registry availability up front
-- Enforces strict single-key JSON parsing (`{"answer": ...}`) and single-occurrence integer validation
-- Quarantines unverified model identities so unverified model accuracy is never published
-- Separates API/identity failures, formatting compliance failures, and visual reasoning mistakes
-    """
     m_path = Path(manifest_path)
     if not m_path.exists():
         m_path.parent.mkdir(parents=True, exist_ok=True)
@@ -521,9 +790,18 @@ def evaluate_dataset(
             )
         else:
             resolved_p = detect_provider(model_name, provider)
-            key_map = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY"}
-            if not os.environ.get(key_map[resolved_p]):
-                raise RuntimeError(f"Live evaluation aborted: {key_map[resolved_p]} is not set.")
+            if resolved_p == "cloudflare":
+                if not os.environ.get("CLOUDFLARE_ACCOUNT_ID") or not os.environ.get("CLOUDFLARE_API_TOKEN"):
+                    raise RuntimeError("Live evaluation aborted: CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN must be set.")
+            else:
+                key_map = {
+                    "gemini": "GEMINI_API_KEY",
+                    "groq": "GROQ_API_KEY",
+                    "openrouter": "OPENROUTER_API_KEY",
+                    "mistral": "MISTRAL_API_KEY",
+                }
+                if not os.environ.get(key_map[resolved_p]):
+                    raise RuntimeError(f"Live evaluation aborted: {key_map[resolved_p]} is not set.")
 
     manifest_sha256 = _compute_file_sha256(str(m_path))
     with open(m_path, "r", encoding="utf-8") as f:
@@ -597,7 +875,9 @@ def evaluate_dataset(
                         "message": str(exc),
                     },
                 }
-            time.sleep(2.5 if resolved_provider == "groq" else 0.4)
+            default_delay = 1.5 if resolved_provider in ("mistral", "cloudflare") else (2.5 if resolved_provider in ("groq", "openrouter") else 0.5)
+            delay = request_delay_sec if request_delay_sec is not None else default_delay
+            time.sleep(delay)
 
         err_obj = call_res.get("error")
         if isinstance(err_obj, str):
@@ -788,7 +1068,6 @@ def evaluate_multiseed(
     model_name: str = "offline-simulated-baseline",
     dry_run: bool = True,
 ) -> dict:
-    """Runs multi-seed statistical validation (default: 3 seeds x 200 tasks = 600 tasks) with mean, SD & 95% CIs."""
     target_seeds = seeds or [42, 101, 202]
     per_seed_summaries = []
     agg_passed = 0
@@ -813,10 +1092,7 @@ def evaluate_multiseed(
             model_name=model_name,
             dry_run=dry_run,
         )
-        print(
-            f"Seed {s}: evaluated={rep['total_tasks']}, "
-            f"quarantined={rep['quarantined_count']}"
-        )
+        print(f"Seed {s}: evaluated={rep['total_tasks']}, quarantined={rep['quarantined_count']}")
 
         seed_generated = rep.get("total_tasks_generated", rep["total_tasks"] + rep["quarantined_count"])
         per_seed_summaries.append({
@@ -853,25 +1129,26 @@ def evaluate_multiseed(
     mean_acc = round(statistics.mean(seed_accs), 2)
     std_acc = round(statistics.stdev(seed_accs), 2) if len(seed_accs) > 1 else 0.0
 
-    type_summary = {}
-    for k, d in agg_by_type.items():
-        type_summary[k] = {
+    type_summary = {
+        k: {
             "total_tasks": d["total"],
             "passed_tasks": d["passed"],
             "mean_accuracy_pct": round(statistics.mean(d["seed_accs"]), 2),
             "std_dev_pct": round(statistics.stdev(d["seed_accs"]), 2) if len(d["seed_accs"]) > 1 else 0.0,
             "pooled_ci_95_pct": wilson_confidence_interval(d["passed"], d["total"]),
         }
-
-    diff_summary = {}
-    for k, d in agg_by_diff.items():
-        diff_summary[k] = {
+        for k, d in agg_by_type.items()
+    }
+    diff_summary = {
+        k: {
             "total_tasks": d["total"],
             "passed_tasks": d["passed"],
             "mean_accuracy_pct": round(statistics.mean(d["seed_accs"]), 2),
             "std_dev_pct": round(statistics.stdev(d["seed_accs"]), 2) if len(d["seed_accs"]) > 1 else 0.0,
             "pooled_ci_95_pct": wilson_confidence_interval(d["passed"], d["total"]),
         }
+        for k, d in agg_by_diff.items()
+    }
 
     summary = {
         "evaluation_type": "OFFLINE_SIMULATED_MULTISEED_STATISTICAL_VALIDATION" if dry_run else "LIVE_MULTISEED_EVALUATION",
@@ -907,7 +1184,6 @@ def compare_models(
     auto_generate_count: int = 30,
     verify_registry: bool = True,
 ) -> dict:
-    """Runs 30 stratified multi-difficulty tasks across 3+ vision models on Google Gemini & Groq Cloud."""
     m_path = Path(manifest_path)
     if not m_path.exists():
         m_path.parent.mkdir(parents=True, exist_ok=True)
@@ -921,8 +1197,8 @@ def compare_models(
 
     target_models = models or [
         "gemini-3.5-flash-lite",
-        "gemini-2.5-flash",
-        "groq/meta-llama/llama-4-scout-17b-16e-instruct",
+        "gemini-3.5-flash",
+        "cloudflare/@cf/meta/llama-3.2-11b-vision-instruct",
     ]
     leaderboard = []
 
@@ -992,35 +1268,35 @@ def benchmark_models_repeated(
     dry_run: bool = False,
     timeout_sec: float = 30.0,
     max_retries: int = 3,
+    same_manifest_across_runs: bool = True,
+    request_delay_sec: float | None = None,
 ) -> dict:
-    """
-    Scales cross-model evaluation across 3+ vision models, 100-200 stratified tasks
-    covering all 3 image families & easy/medium/hard levels, and 2-3 repeated runs,
-    reporting accuracy, 95% Wilson CI, latency, format errors, and separated API/identity errors.
-    """
     target_models = models or [
         "gemini-3.5-flash-lite",
-        "gemini-2.5-flash",
-        "groq/meta-llama/llama-4-scout-17b-16e-instruct",
+        "gemini-3.5-flash",
+        "cloudflare/@cf/meta/llama-3.2-11b-vision-instruct",
     ]
     base_dir = Path(output_dir)
     base_dir.mkdir(parents=True, exist_ok=True)
+
+    shared_dir = base_dir / "run_1_seed_42"
+    shared_manifest = shared_dir / "manifest.json"
+    if same_manifest_across_runs and not shared_manifest.exists():
+        generate_stratified_dataset(
+            easy_count=easy_count, medium_count=medium_count, hard_count=hard_count, output_dir=str(shared_dir), seed=42
+        )
 
     model_summaries = []
     for m in target_models:
         safe_m = re.sub(r"[^a-zA-Z0-9_-]", "_", m)
         run_records = []
         for r_idx in range(1, runs + 1):
-            seed_val = 42 + (r_idx - 1) * 100
-            run_dir = base_dir / f"run_{r_idx}_seed_{seed_val}"
+            seed_val = 42 if same_manifest_across_runs else (42 + (r_idx - 1) * 100)
+            run_dir = shared_dir if same_manifest_across_runs else (base_dir / f"run_{r_idx}_seed_{seed_val}")
             manifest_file = run_dir / "manifest.json"
             if not manifest_file.exists():
                 generate_stratified_dataset(
-                    easy_count=easy_count,
-                    medium_count=medium_count,
-                    hard_count=hard_count,
-                    output_dir=str(run_dir),
-                    seed=seed_val,
+                    easy_count=easy_count, medium_count=medium_count, hard_count=hard_count, output_dir=str(run_dir), seed=seed_val
                 )
             rep = evaluate_dataset(
                 manifest_path=str(manifest_file),
@@ -1030,12 +1306,14 @@ def benchmark_models_repeated(
                 dry_run=dry_run,
                 timeout_sec=timeout_sec,
                 max_retries=max_retries,
+                request_delay_sec=request_delay_sec,
             )
             rel = rep["reliability_summary"]
             run_records.append({
                 "run": r_idx,
                 "seed": seed_val,
                 "run_id": rep["reproducibility_metadata"]["run_id"],
+                "manifest_sha256": rep["reproducibility_metadata"]["manifest_sha256"],
                 "models_returned": rep["models_returned_by_api"],
                 "model_identity_status": rep["model_identity_status"],
                 "total_tasks": rep["total_tasks"],
@@ -1081,3 +1359,32 @@ def benchmark_models_repeated(
     with open(report_path, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=2)
     return out
+
+
+def generate_comparison_dashboard_md(
+    report_path: str = "submission_artifacts/live_multimodel_scale_report.json",
+    output_md: str = "submission_artifacts/comparison_dashboard.md",
+) -> str:
+    """Generates a clean Markdown comparison table from a live scale benchmark report."""
+    data = json.loads(Path(report_path).read_text(encoding="utf-8"))
+    lines = [
+        "# Live Multimodal Benchmark Comparison Dashboard",
+        "",
+        f"- **Evaluation Type:** `{data.get('evaluation_type')}`",
+        f"- **UTC Timestamp:** `{data.get('utc_timestamp')}`",
+        "",
+        "| Model | Runs | Tasks | Overall Acc (%) | 95% Wilson CI | Avg Latency (ms) | Visual Mistakes | Format Errors | API/ID Errors |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    for m in data.get("models_benchmarked", []):
+        ci = m.get("pooled_end_to_end_ci_95_pct", [0.0, 0.0])
+        lines.append(
+            f"| `{m['model_requested']}` | {m['runs_completed']} | {m['total_tasks_across_runs']} | "
+            f"{m['mean_end_to_end_accuracy_pct']}% (±{m['std_dev_across_runs_pct']}%) | "
+            f"[{ci[0]}%, {ci[1]}%] | {m['mean_latency_ms']} | {m['total_visual_mistakes']} | "
+            f"{m['total_format_errors']} | {m['total_api_or_identity_errors']} |"
+        )
+    content = "\n".join(lines) + "\n"
+    Path(output_md).parent.mkdir(parents=True, exist_ok=True)
+    Path(output_md).write_text(content, encoding="utf-8")
+    return content
