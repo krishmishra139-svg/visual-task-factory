@@ -186,6 +186,6 @@ def test_mutant_12_mutation_suite_detects_sabotaged_validator(tmp_path):
         report_path=str(tmp_path / "sabotaged_report.json"),
         validator_fn=sabotaged_validator,
     )
-    assert sabotaged_report["total_mutants"] == 12
+    assert sabotaged_report["total_mutants"] == 13
     assert sabotaged_report["mutants_survived"] >= 11
     assert sabotaged_report["mutation_score_pct"] < 100.0

@@ -1053,6 +1053,16 @@ def evaluate_dataset(
         "unverified_identity_tasks": unverified_identity_tasks,
         "strict_json_compliance_pct": round((strict_json_compliant_count / answered_count) * 100, 2) if answered_count else 0.0,
         "sample_tier": "large_scale_benchmark" if total >= 100 else "bounded_smoke_benchmark",
+        "pipeline_funnel": {
+            "1_tasks_generated": generated_count,
+            "2_tasks_validated": total,
+            "2b_tasks_quarantined_invalid": len(quarantined_invalid_tasks),
+            "3_tasks_evaluated_by_model": answered_count,
+            "3b_api_or_identity_failures": api_error_count,
+            "4a_model_correct": passed_count,
+            "4b_model_incorrect_visual_mistake": model_mistake_count,
+            "4c_model_incorrect_format_failure": format_error_count,
+        },
         "total_tasks_generated": generated_count,
         "total_tasks": total,
         "quarantined_count": len(quarantined_invalid_tasks),
@@ -1264,6 +1274,7 @@ def compare_models(
             "model_identity_mismatches": rep["model_identity_mismatches"],
             "strict_json_compliance_pct": rep["strict_json_compliance_pct"],
             "sample_tier": rep["sample_tier"],
+            "pipeline_funnel": rep.get("pipeline_funnel"),
             "verified_model_accuracy_pct": rel["verified_model_accuracy_pct"] if is_usable else None,
             "verified_model_ci_95_pct": rel["verified_model_ci_95_pct"] if is_usable else None,
             "format_compliant_accuracy_pct": rel.get("format_compliant_accuracy_pct") if is_usable else None,
@@ -1372,6 +1383,7 @@ def benchmark_models_repeated(
                     elif r.get("outcome_group") == "format_failure":
                         agg_returned[rm]["format_errors"] += 1
 
+            gen_cnt = rep.get("total_tasks_generated", rep["total_tasks"] + rep.get("quarantined_count", 0))
             run_records.append({
                 "run": r_idx,
                 "seed": seed_val,
@@ -1379,8 +1391,10 @@ def benchmark_models_repeated(
                 "manifest_sha256": rep["reproducibility_metadata"]["manifest_sha256"],
                 "models_returned": rep["models_returned_by_api"],
                 "model_identity_status": id_status,
-                "total_tasks": rep["total_tasks"],
-                "valid_model_responses": rel["valid_model_responses"],
+                "tasks_generated": gen_cnt,
+                "tasks_validated": rep["total_tasks"],
+                "tasks_quarantined": rep.get("quarantined_count", 0),
+                "tasks_evaluated_by_model": rel["valid_model_responses"],
                 "model_correct": rel["model_correct"],
                 "model_visual_mistakes": rel["model_visual_mistakes"],
                 "format_compliance_failures": rel["format_compliance_failures"],
@@ -1398,12 +1412,16 @@ def benchmark_models_repeated(
             fc = rm_stats["passed"] + rm_stats["visual_mistakes"]
             rm_stats["format_compliant_accuracy_pct"] = round((rm_stats["passed"] / fc) * 100, 2) if fc else None
 
+        model_accs = [x["verified_model_accuracy_pct"] for x in run_records if x["verified_model_accuracy_pct"] is not None]
         e2e_accs = [x["end_to_end_accuracy_pct"] for x in run_records]
+        tot_generated = sum(x["tasks_generated"] for x in run_records)
+        tot_validated = sum(x["tasks_validated"] for x in run_records)
+        tot_quarantined = sum(x["tasks_quarantined"] for x in run_records)
+        tot_evaluated = sum(x["tasks_evaluated_by_model"] for x in run_records)
         tot_correct = sum(x["model_correct"] for x in run_records)
-        tot_tasks = sum(x["total_tasks"] for x in run_records)
-        tot_valid = sum(x["valid_model_responses"] for x in run_records)
         tot_visual_err = sum(x["model_visual_mistakes"] for x in run_records)
         tot_fmt_err = sum(x["format_compliance_failures"] for x in run_records)
+        tot_api_err = sum(x["api_or_identity_failures"] for x in run_records)
         fc_total = tot_correct + tot_visual_err
 
         model_summaries.append({
@@ -1411,15 +1429,27 @@ def benchmark_models_repeated(
             "model_identity_status": run_records[-1]["model_identity_status"],
             "runs_completed": runs,
             "tasks_per_run": easy_count + medium_count + hard_count,
-            "total_tasks_across_runs": tot_tasks,
+            "pipeline_funnel": {
+                "1_tasks_generated": tot_generated,
+                "2_tasks_validated": tot_validated,
+                "2b_tasks_quarantined_invalid": tot_quarantined,
+                "3_tasks_evaluated_by_model": tot_evaluated,
+                "3b_api_or_identity_failures": tot_api_err,
+                "4a_model_correct": tot_correct,
+                "4b_model_incorrect_visual_mistake": tot_visual_err,
+                "4c_model_incorrect_format_failure": tot_fmt_err,
+            },
+            "mean_model_accuracy_pct": round(statistics.mean(model_accs), 2) if model_accs else None,
+            "std_dev_model_accuracy_pct": round(statistics.stdev(model_accs), 2) if len(model_accs) > 1 else None,
+            "pooled_model_accuracy_ci_95_pct": wilson_confidence_interval(tot_correct, tot_evaluated) if tot_evaluated else None,
             "mean_end_to_end_accuracy_pct": round(statistics.mean(e2e_accs), 2),
             "std_dev_across_runs_pct": round(statistics.stdev(e2e_accs), 2) if len(e2e_accs) > 1 else None,
-            "pooled_end_to_end_ci_95_pct": wilson_confidence_interval(tot_correct, tot_tasks),
-            "pooled_verified_model_accuracy_pct": round((tot_correct / tot_valid) * 100, 2) if tot_valid else None,
+            "pooled_end_to_end_ci_95_pct": wilson_confidence_interval(tot_correct, tot_validated),
+            "pooled_verified_model_accuracy_pct": round((tot_correct / tot_evaluated) * 100, 2) if tot_evaluated else None,
             "pooled_format_compliant_accuracy_pct": round((tot_correct / fc_total) * 100, 2) if fc_total else None,
             "total_visual_mistakes": tot_visual_err,
             "total_format_errors": tot_fmt_err,
-            "total_api_or_identity_errors": sum(x["api_or_identity_failures"] for x in run_records),
+            "total_api_or_identity_errors": tot_api_err,
             "mean_latency_ms": round(statistics.mean(x["avg_latency_ms"] for x in run_records), 1),
             "by_returned_model": agg_returned,
             "per_run_results": run_records,
@@ -1440,7 +1470,7 @@ def generate_comparison_dashboard_md(
     report_path: str = "submission_artifacts/live_multimodel_scale_report.json",
     output_md: str = "submission_artifacts/comparison_dashboard.md",
 ) -> str:
-    """Generates a clean Markdown comparison table with identity verification method & format-compliant accuracy."""
+    """Generates a Markdown dashboard explicitly separating generation, validation, model evaluation, and accuracy."""
     data = json.loads(Path(report_path).read_text(encoding="utf-8"))
     lines = [
         "# Live Multimodal Benchmark Comparison Dashboard",
@@ -1448,19 +1478,32 @@ def generate_comparison_dashboard_md(
         f"- **Evaluation Type:** `{data.get('evaluation_type')}`",
         f"- **UTC Timestamp:** `{data.get('utc_timestamp')}`",
         "",
-        "| Model | Identity Status | Runs | Tasks | End-to-End Acc (%) | Format-Compliant Acc (%) | 95% Wilson CI | Avg Latency (ms) | Visual Mistakes | Format Errors | API/ID Errors |",
-        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Model | Identity Status | Runs | Generated | Validated | Evaluated | Correct | Visual Mistakes | Format Errors | API/ID Errors | Model Acc (Correct/Evaluated) | 95% Wilson CI | Avg Latency (ms) |",
+        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for m in data.get("models_benchmarked", []):
-        ci = m.get("pooled_end_to_end_ci_95_pct", [0.0, 0.0])
-        std = m.get("std_dev_across_runs_pct")
-        acc_str = f"{m['mean_end_to_end_accuracy_pct']}% (±{std}%)" if std is not None else f"{m['mean_end_to_end_accuracy_pct']}% (N/A, 1 run)"
-        fc_acc = m.get("pooled_format_compliant_accuracy_pct")
-        fc_str = f"{fc_acc}%" if fc_acc is not None else "N/A"
+        funnel = m.get("pipeline_funnel", {})
+        gen = funnel.get("1_tasks_generated", m.get("total_tasks_across_runs", 0))
+        val = funnel.get("2_tasks_validated", m.get("total_tasks_across_runs", 0))
+        evl = funnel.get("3_tasks_evaluated_by_model", val - m.get("total_api_or_identity_errors", 0))
+        cor = funnel.get("4a_model_correct", 0)
+        vis = funnel.get("4b_model_incorrect_visual_mistake", m.get("total_visual_mistakes", 0))
+        fmt = funnel.get("4c_model_incorrect_format_failure", m.get("total_format_errors", 0))
+        api = funnel.get("3b_api_or_identity_failures", m.get("total_api_or_identity_errors", 0))
+
+        acc = m.get("mean_model_accuracy_pct")
+        std = m.get("std_dev_model_accuracy_pct")
+        if acc is None:
+            acc_str = "N/A"
+        elif std is not None:
+            acc_str = f"{acc}% (±{std}%)"
+        else:
+            acc_str = f"{acc}% (N/A, 1 run)"
+
+        ci = m.get("pooled_model_accuracy_ci_95_pct") or [0.0, 0.0]
         lines.append(
-            f"| `{m['model_requested']}` | `{m.get('model_identity_status', 'UNKNOWN')}` | {m['runs_completed']} | {m['total_tasks_across_runs']} | "
-            f"{acc_str} | {fc_str} | [{ci[0]}%, {ci[1]}%] | {m['mean_latency_ms']} | {m['total_visual_mistakes']} | "
-            f"{m['total_format_errors']} | {m['total_api_or_identity_errors']} |"
+            f"| `{m['model_requested']}` | `{m.get('model_identity_status', 'UNKNOWN')}` | {m['runs_completed']} | "
+            f"{gen} | {val} | {evl} | {cor} | {vis} | {fmt} | {api} | {acc_str} | [{ci[0]}%, {ci[1]}%] | {m['mean_latency_ms']} |"
         )
 
     content = "\n".join(lines) + "\n"

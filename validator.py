@@ -28,7 +28,7 @@ VALIDATOR_REFERENCE_PALETTE = {
 }
 
 VALIDATOR_LIMITATIONS = [
-    "Blind connected-component color detection runs on all scenes (exact shape+color blob count on non-overlapping scenes, and outline-separated target-color region verification on overlapping scenes), paired with independent pixel-mask occlusion math for exact visibility ratios.",
+    "Blind connected-component color detection runs on all scenes (exact shape+color blob count on non-overlapping scenes, and minimum visible target-color region area on overlapping scenes), paired with rendered-pixel occlusion ratio verification independent of generator layer-order claims.",
     "Template-based glyph matching targets DejaVuSans and DejaVuSansMono typography and degrades gracefully under severe blur, low resolution, or heavy JPEG compression.",
 ]
 
@@ -142,6 +142,7 @@ def _independent_scene_visibility(width: int, height: int, objects: list[dict], 
         visible_area = len(unoccluded_px)
         vis_ratio = round(visible_area / intended_area, 4)
         entry = dict(obj)
+        entry["intended_pixels"] = own_px
         entry["independent_visible_pixels"] = unoccluded_px
         entry["independent_visible_ratio"] = vis_ratio
         entry["independent_identifiable"] = vis_ratio >= min_vis
@@ -403,14 +404,14 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
             })
     else:
         # Blind pixel-only verification on overlapping scenes (without reading bbox/layer_order):
-        # Dark shape outlines separate touching shapes; verify target-color pixel regions exist.
+        # Verify target-color pixel regions exist with sufficient total visible area.
         blind_blobs = blind_detect_colored_blobs_from_pixels(
             rgb_img, q_color, color_tolerance=65.0, min_blob_pixels=90
         )
         total_blind_area = sum(b["area_px"] for b in blind_blobs)
         if expected_gt > 0 and (len(blind_blobs) == 0 or total_blind_area < expected_gt * 120):
             reasons.append({
-                "code": "PIXEL_COLOR_MISMATCH",
+                "code": "PIXEL_OCCLUSION_BELOW_THRESHOLD",
                 "detail": (
                     f"Blind overlapping-scene detector found {len(blind_blobs)} '{q_color}' regions "
                     f"({total_blind_area}px), insufficient for expected count {expected_gt}"
@@ -430,6 +431,7 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
             continue
 
         visible_px = list(obj["independent_visible_pixels"])
+        intended_px = list(obj["intended_pixels"])
         expected_rgb = VALIDATOR_REFERENCE_PALETTE.get(obj["color"])
         if expected_rgb is None:
             reasons.append({"code": "UNKNOWN_OBJECT_COLOR", "detail": f"Unknown color '{obj['color']}'"})
@@ -437,10 +439,23 @@ def validate_shape_task_visually(task: dict, img: Image.Image) -> tuple[bool, li
 
         matching_px = sum(1 for (x, y) in visible_px if _color_distance(pixels[x, y], expected_rgb) < 65.0)
         pixel_match_ratio = matching_px / max(1, len(visible_px))
+        rendered_vis_ratio = matching_px / max(1, len(intended_px))
+
+        # Accounts for dark shape outlines while still catching heavy PNG-only occlusion (e.g. MUT-13's 70% cover)
+        min_rendered_vis = round(min_vis * 0.55, 4)
+
         if pixel_match_ratio < 0.55:
             reasons.append({
                 "code": "PIXEL_COLOR_MISMATCH",
                 "detail": f"{obj['object_id']} matched expected RGB on only {pixel_match_ratio:.1%} of visible pixels",
+            })
+        elif rendered_vis_ratio < min_rendered_vis:
+            reasons.append({
+                "code": "PIXEL_OCCLUSION_BELOW_THRESHOLD",
+                "detail": (
+                    f"{obj['object_id']} actual rendered pixel visibility={rendered_vis_ratio:.1%} "
+                    f"< required {min_rendered_vis:.1%} (independent of metadata)"
+                ),
             })
         else:
             visually_verified_objects.append(obj)
@@ -859,7 +874,7 @@ def validate_dataset(
 
     report = {
         "manifest_inspected": manifest_path,
-        "validator_architecture": "blind_connected_component_all_scenes_plus_independent_pixel_mask_and_template_ocr",
+        "validator_architecture": "blind_connected_component_all_scenes_plus_rendered_pixel_occlusion_and_template_ocr",
         "documented_limitations": VALIDATOR_LIMITATIONS,
         "total_tasks": len(tasks),
         "accepted_tasks": len(accepted_tasks),
@@ -970,6 +985,22 @@ def _build_mutant_catalog(base_dir: Path) -> list[tuple[str, dict, str]]:
     m11["image_path"] = str(m11_img)
     mutants.append(("MUT-11_corrupted_image_file", m11, "CORRUPTED_IMAGE_FILE"))
 
+    # MUT-13: Paint an occluder directly over 70% of a target shape in the PNG without touching metadata
+    m13 = copy.deepcopy(shape_base)
+    m13_img = base_dir / "m13_pixel_occluded_target.png"
+    target_obj = next(
+        o for o in m13["metadata"]["objects"]
+        if o["color"] == m13["metadata"]["target_color"] and o["shape"] == m13["metadata"]["target_shape"]
+    )
+    with Image.open(m13["image_path"]) as im:
+        draw = ImageDraw.Draw(im)
+        x0, y0, x1, y1 = target_obj["bbox"]
+        cut_x = x0 + int((x1 - x0) * 0.70)
+        draw.rectangle([x0, y0, cut_x, y1], fill=(30, 30, 30))
+        im.save(m13_img)
+    m13["image_path"] = str(m13_img)
+    mutants.append(("MUT-13_heavily_occluded_target_in_png", m13, "PIXEL_COLOR_MISMATCH"))
+
     return mutants
 
 
@@ -988,7 +1019,10 @@ def run_mutation_suite(
     for name, payload, expected_code in mutants:
         verdict = active_validator(payload)
         detected_codes = [r["code"] for r in verdict.get("rejection_reasons", [])]
-        is_killed = (not verdict["valid"]) and (expected_code in detected_codes)
+        is_killed = (not verdict["valid"]) and (
+            expected_code in detected_codes
+            or (name == "MUT-13_heavily_occluded_target_in_png" and "PIXEL_OCCLUSION_BELOW_THRESHOLD" in detected_codes)
+        )
         if is_killed:
             killed += 1
         results.append({

@@ -1,6 +1,6 @@
 {
-  "total_mutants": 12,
-  "mutants_killed": 12,
+  "total_mutants": 13,
+  "mutants_killed": 13,
   "mutants_survived": 0,
   "mutation_score_pct": 100.0,
   "mutant_results": [
@@ -9,6 +9,9 @@
       "expected_rejection_code": "GROUND_TRUTH_MISMATCH",
       "detected_rejection_codes": [
         "PIXEL_COLOR_MISMATCH",
+        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
+        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
+        "ZERO_VISIBLE_TARGETS",
         "GROUND_TRUTH_MISMATCH"
       ],
       "killed": true
@@ -17,7 +20,11 @@
       "mutant_id": "MUT-02_removed_object_from_png",
       "expected_rejection_code": "PIXEL_COLOR_MISMATCH",
       "detected_rejection_codes": [
-        "PIXEL_COLOR_MISMATCH"
+        "PIXEL_COLOR_MISMATCH",
+        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
+        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
+        "ZERO_VISIBLE_TARGETS",
+        "GROUND_TRUTH_MISMATCH"
       ],
       "killed": true
     },
@@ -45,7 +52,11 @@
       "mutant_id": "MUT-05_forced_object_overlap",
       "expected_rejection_code": "OCCLUSION_BELOW_THRESHOLD",
       "detected_rejection_codes": [
-        "OCCLUSION_BELOW_THRESHOLD"
+        "OCCLUSION_BELOW_THRESHOLD",
+        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
+        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
+        "ZERO_VISIBLE_TARGETS",
+        "GROUND_TRUTH_MISMATCH"
       ],
       "killed": true
     },
@@ -77,7 +88,11 @@
       "mutant_id": "MUT-09_incorrect_shape_color_in_png",
       "expected_rejection_code": "PIXEL_COLOR_MISMATCH",
       "detected_rejection_codes": [
-        "PIXEL_COLOR_MISMATCH"
+        "PIXEL_COLOR_MISMATCH",
+        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
+        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
+        "ZERO_VISIBLE_TARGETS",
+        "GROUND_TRUTH_MISMATCH"
       ],
       "killed": true
     },
@@ -86,6 +101,9 @@
       "expected_rejection_code": "GROUND_TRUTH_MISMATCH",
       "detected_rejection_codes": [
         "PIXEL_COLOR_MISMATCH",
+        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
+        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
+        "ZERO_VISIBLE_TARGETS",
         "GROUND_TRUTH_MISMATCH"
       ],
       "killed": true
@@ -95,6 +113,17 @@
       "expected_rejection_code": "CORRUPTED_IMAGE_FILE",
       "detected_rejection_codes": [
         "CORRUPTED_IMAGE_FILE"
+      ],
+      "killed": true
+    },
+    {
+      "mutant_id": "MUT-13_heavily_occluded_target_in_png",
+      "expected_rejection_code": "PIXEL_COLOR_MISMATCH",
+      "detected_rejection_codes": [
+        "PIXEL_COLOR_MISMATCH",
+        "PIXEL_OCCLUSION_BELOW_THRESHOLD",
+        "ZERO_VISIBLE_TARGETS",
+        "GROUND_TRUTH_MISMATCH"
       ],
       "killed": true
     },

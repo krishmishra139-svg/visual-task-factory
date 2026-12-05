@@ -1,99 +1,65 @@
 # Technical Explanation: Visual Task Factory
 
-## 1. End-to-End Architecture
+## 1. Pipeline Architecture
 
-```text
-+-----------------------------------------------------------------------+
-|                       1. TASK GENERATION (generator.py)               |
-|  Seeded deterministic generation across 3 families & 3 difficulties:  |
-|  - shape_counting (easy / medium / hard)                              |
-|  - bar_chart      (single, grouped, stacked; 45 deg hard x-labels)    |
-|  - table_lookup   (DejaVuSans / DejaVuSansMono, alternating rows)     |
-|  Output: PNG images + manifest.json (pre-locked ground truth)         |
-+-----------------------------------+-----------------------------------+
-                                    |
-                                    v
-+-----------------------------------------------------------------------+
-|                  2. INDEPENDENT VALIDATION (validator.py)             |
-|  Audits every rendered PNG against manifest ground truth:             |
-|  - Shapes: blind RGB connected-component detection + pixel-mask math  |
-|  - Charts: bar pixel-column scanning + slanted x-label template OCR   |
-|  - Tables: header/grid segmentation + LANCZOS shift-aligned OCR       |
-|  - Audit:  12-mutant fault-injection suite (run_mutation_suite)       |
-+-----------------------------------+-----------------------------------+
-                                    |
-                                    v
-+-----------------------------------------------------------------------+
-|               3. MULTIMODAL EVALUATION (evaluator.py)                 |
-|  - Quarantines any task failing validate_single_task() before scoring |
-|  - Queries Google Gemini & Groq Cloud with strict JSON prompt         |
-|  - Verifies API-returned model IDs (quarantines unverified outputs)   |
-|  - Separates api_failure, format_failure, and model_mistake           |
-|  - Reports accuracy, 95% Wilson CI, latency, and token usage          |
-+-----------------------------------------------------------------------+
-```
+`visual-task-factory` is a deterministic, four-stage visual benchmarking pipeline designed to evaluate multimodal AI models without relying on static, contamination-prone datasets or unverified generator metadata.
+
+1. **Deterministic Seeded Generation (`generator.py`):** Generates stratified synthetic visual tasks across three task families (`shape_counting`, `bar_chart`, `table_lookup`) and three difficulty tiers (`easy`, `medium`, `hard`) using fixed random seeds.
+2. **Independent Visual Validation (`validator.py`):** Verifies every rendered PNG directly from pixel data before evaluation. Tasks that fail pixel-level checks are quarantined and never mixed into model accuracy.
+3. **Multi-Provider Evaluation (`evaluator.py`):** Queries live multimodal APIs with strict single-key JSON schema enforcement (`{"answer": "<value>"}`), exponential backoff, and pacing delays.
+4. **Statistical Reporting & Auditability (`submission_artifacts/`):** Separates pipeline stages into an explicit 4-stage funnel (`Generated` → `Validated` → `Evaluated` → `Correct / Visual Mistake / Format Error`), computes 95% Wilson confidence intervals, measures 3× repeatability, and archives the exact manifest, images, and per-task raw model replies.
 
 ---
 
-## 2. Synthetic Image Generation & Ground-Truth Creation (`generator.py`)
+## 2. Independent Visual Verification & Mutation Testing
 
-Each task is generated from an explicit random seed so every image and manifest entry is reproducible:
+A core failure mode in synthetic benchmarks is trusting generator metadata (bounding boxes, labels, or cell values) when the rendered image actually contains overlapping text, clipped bars, or heavily occluded shapes.
 
-* **Shape Counting (`shape_counting`):** Draws colored geometric primitives (`square`, `circle`, `triangle`) using the reference RGB palette (`red`, `blue`, `green`, `yellow`, `crimson`, `navy`, `teal`, `amber`). Visibility thresholds are enforced by difficulty:
-  * `easy`: `1.00` (non-overlapping)
-  * `medium`: `>= 0.75` unoccluded area
-  * `hard`: `>= 0.55` unoccluded area
-  * Ground truth is computed from the count of visible target `(color, shape)` objects that meet the difficulty visibility threshold. *(Verify exact per-difficulty object count ranges against `generator.py`.)*
-* **Bar Charts (`bar_chart`):** Generates single-series, grouped multi-series, and stacked multi-series bar charts with strictly unique target values (no ties). At `hard` difficulty, x-axis category labels (`Alpha`–`Kappa`) are rotated 45°. Ground truth is the category label corresponding to the highest or lowest effective bar value.
-* **Table Lookups (`table_lookup`):** Renders structured SKU inventory tables (`SKU-100`, `SKU-101`, ...) with dark header bands (`#2d3748`), alternating row shading, and `DejaVuSans` / `DejaVuSansMono` typography. Any applied rotation/skew is recorded in `metadata["skew_degrees"]` (0.0° when unrotated). Ground truth is the exact string/numeric cell value for the queried `(SKU, Column)` pair.
+- **Shape Counting (`shape_counting`):** Uses a blind connected-component pixel detector (`blind_detect_colored_blobs_from_pixels`) that scans raw RGB pixels without reading generator coordinates. On non-overlapping scenes it verifies exact shape+color blob counts; on overlapping scenes it verifies both distinct visible target-color regions and actual rendered pixel visibility ratios against per-difficulty thresholds (`easy: 1.00`, `medium: 0.75`, `hard: 0.55`).
+- **Bar Charts (`bar_chart`):** Scans rendered bar columns directly from the PNG to verify bar count, relative bar heights, and rank ordering, then crops and template-matches x-axis labels (including 45°-rotated labels on `hard` tasks).
+- **Table Lookup (`table_lookup`):** Detects the dark header band and grid rules directly from the grayscale image (correcting for skew), segments individual cells, and runs shift-aligned template OCR against headers, row SKUs, and target numeric values.
+- **Mutation Testing (`run_mutation_suite`):** Intentionally injects 13 controlled defects (off-by-one ground truth, removed objects, swapped chart labels, tied values, forced overlap, out-of-bounds boxes, altered table values, corrupted PNGs, and PNG-only 70% occlusion without touching metadata) to prove the validator catches faults rather than rubber-stamping outputs.
 
 ---
 
-## 3. Independent Visual Validation (`validator.py`)
+## 3. Supported Providers & Model Identity Verification
 
-Every generated task is verified directly from its rendered PNG before evaluation:
+The evaluation engine supports five provider adapters (`gemini`, `cloudflare`, `zai`, `mistral`, `groq`), with the primary 3-provider live benchmark using fixed models across **Google Gemini**, **Cloudflare Workers AI**, and **Z.AI** (replacing `openrouter/free`, which dynamically routed across multiple models and caused high formatting failure rates).
 
-* **Shape Verification (`validate_shape_task_visually`):**
-  * Runs `blind_detect_colored_blobs_from_pixels()` directly on raw RGB pixels without reading bounding boxes or layer order. On non-overlapping (`easy`) scenes, it checks exact `(color, shape)` blob counts via fill-ratio classification (`square >= 0.86`, `circle >= 0.66`, `triangle < 0.66`). On overlapping (`medium`/`hard`) scenes, it verifies outline-separated target-color pixel regions.
-  * Independently recomputes unoccluded pixel masks (`_independent_scene_visibility`) and checks that visible pixels match the expected RGB color (`>= 55%` pixel match within Euclidean distance `65.0`) and difficulty visibility threshold.
-* **Bar Chart Verification (`validate_bar_chart_visually`):**
-  * Scans vertical pixel columns directly in the PNG to detect rendered bars, verify bar count, and confirm rendered bar-height rank ordering matches the underlying data values.
-  * Extracts x-axis label crops (including 45° slanted crops via `_extract_slanted_bar_label_crop`) and matches them against candidate labels using template OCR.
-* **Table Lookup Verification (`validate_table_lookup_visually`):**
-  * Applies inverse rotation when `skew_degrees != 0.0`, locates the dark header band and horizontal grid rules (`_extract_table_cell_grid`), and normalizes alternating row backgrounds using the 85th-percentile interior luminance (`_normalize_cell_background`).
-  * Resizes ink bounding boxes with `LANCZOS` resampling and matches headers, SKU IDs, and target numeric cells using shift-aligned normalized squared error (`_template_similarity`) with prefix-aware suffix weighting (`0.30` full + `0.70` suffix) so shared prefixes like `SKU-10` do not mask the final digit.
+| Provider | Fixed Model Evaluated | Required Env Var(s) | Identity Verification Status |
+| :--- | :--- | :--- | :--- |
+| **Google Gemini** | `gemini-3.5-flash-lite` | `GEMINI_API_KEY` | `VERIFIED` (API-returned `model_version` checked) |
+| **Z.AI** | `zai/glm-4.6v-flash` | `ZAI_API_KEY` | `VERIFIED` (API-returned `model` field checked) |
+| **Cloudflare Workers AI** | `cloudflare/@cf/meta/llama-3.2-11b-vision-instruct` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | `UNVERIFIED_ENDPOINT_ONLY` (native `/ai/run/` endpoint does not echo a model ID in its JSON response) |
 
 ---
 
-## 4. 12-Mutant Fault-Injection Audit (`run_mutation_suite`)
+## 4. Metrics, Funnel Separation & 3× Repeatability
 
-To verify that the validator catches real generation and file corruption bugs rather than rubber-stamping manifests, `run_mutation_suite()` injects 12 deterministic mutants and checks that each is rejected with the exact expected code:
+To prevent API outages or formatting issues from being disguised as visual reasoning errors, every report separates:
 
-| Mutant ID | Injected Fault | Expected Rejection Code |
-| :--- | :--- | :--- |
-| `MUT-01_off_by_one_ground_truth` | Manifest ground truth incremented by 1 | `GROUND_TRUTH_MISMATCH` |
-| `MUT-02_removed_object_from_png` | Target shape erased from PNG pixels | `PIXEL_COLOR_MISMATCH` |
-| `MUT-03_swapped_chart_labels_in_png` | X-axis label band horizontally flipped in PNG | `CHART_XLABEL_MISMATCH` |
-| `MUT-04_chart_value_tie` | Duplicate bar values introduced | `CHART_VALUE_TIE` |
-| `MUT-05_forced_object_overlap` | Two shapes forced onto identical bbox | `OCCLUSION_BELOW_THRESHOLD` |
-| `MUT-06_out_of_bounds_position` | Shape bbox placed outside canvas bounds | `OUT_OF_BOUNDS_POSITION` |
-| `MUT-07_incorrect_rendered_table_value` | Table metadata/GT altered relative to PNG cell | `TABLE_OCR_CELL_MISMATCH` |
-| `MUT-08_corrupted_task_metadata` | Required `ground_truth` key deleted | `MISSING_MANIFEST_FIELDS` |
-| `MUT-09_incorrect_shape_color_in_png` | Shape repainted purple in PNG pixels | `PIXEL_COLOR_MISMATCH` |
-| `MUT-10_generator_incorrect_ground_truth` | Manifest ground truth replaced with `"99"` | `GROUND_TRUTH_MISMATCH` |
-| `MUT-11_corrupted_image_file` | PNG file overwritten with invalid bytes | `CORRUPTED_IMAGE_FILE` |
-| `MUT-12_sabotaged_validator_detected` | Verifies sabotaged pass-all verdict is caught | `VALIDATOR_SABOTAGE_CAUGHT` |
+1. **Tasks Generated** vs. **Tasks Validated** (invalid tasks are quarantined).
+2. **Tasks Evaluated by Model** vs. **API / Identity Failures**.
+3. **Model Correct** vs. **Visual Reasoning Mistakes** vs. **Format Compliance Failures** (non-JSON or wrong-key outputs are strictly rejected, never silently coerced).
+
+**Repeatability Protocol:** Each model is evaluated across **3 runs (`runs_completed: 3`)** on the exact same 45-task stratified manifest (`15 easy / 15 medium / 15 hard`, `seed=42`). Mean accuracy and sample standard deviation (`±σ`) are computed across the 3 runs; if a single run is ever recorded (`runs_completed: 1`), variation is explicitly reported as `N/A` rather than `0.0%`.
 
 ---
 
-## 5. Evaluation Methodology & Reliability Hardening (`evaluator.py`)
+## 5. Real-World Applications
 
-* **Pre-Evaluation Quarantine:** Every task is checked with `validate_single_task()`. Invalid tasks are quarantined and excluded from model scoring, with `total_tasks_generated`, `total_tasks_evaluated`, and `total_tasks_quarantined` tracked separately.
-* **Strict Single-Key JSON Grading:** Prompts require `{"answer": "<value>"}`. `parse_strict_json_answer()` rejects prose, markdown outside JSON, missing/extra keys, booleans, nulls, lists, and multi-number hedges.
-* **Model Identity Verification:** `verify_model_identity()` compares the API-returned model ID against the requested model; missing or mismatched IDs are quarantined under `UNVERIFIED_MODEL_IDENTITY` so unverified model accuracy is never published.
-* **Separated Failure Taxonomy:** Every task outcome is classified into one of four mutually exclusive groups:
-  1. `model_correct`
-  2. `model_mistake` (valid JSON, wrong visual answer)
-  3. `format_failure` (non-JSON or invalid scalar format)
-  4. `api_failure` (HTTP/network/timeout or unverified model identity)
-* **Statistical Reporting:** Reports both end-to-end and answered-only accuracy with 95% Wilson score confidence intervals (`wilson_confidence_interval`), average latency (`avg_latency_ms`), token usage, and per-task-type / per-difficulty breakdowns. Offline simulated runs are always explicitly labeled `OFFLINE_SIMULATED_*` and never mixed with `LIVE_*` results.
+These three synthetic task families directly mirror high-frequency visual reasoning primitives used in production document and analytics workflows:
+
+- **Business Intelligence & Executive Reporting (`bar_chart`):** Automated extraction of extrema and comparisons from multi-series or rotated-label charts embedded in slide decks and PDFs where raw CSV exports are unavailable.
+- **Financial & Supply-Chain Auditing (`table_lookup`):** High-precision cell lookup in dense, monospaced, or slightly skewed invoices, inventory manifests, and financial statements.
+- **Manufacturing QA & Visual Inspection (`shape_counting`):** Counting target components on crowded surfaces or conveyor feeds where partial occlusion requires distinguishing identifiable objects from obscured fragments.
+
+---
+
+## 6. Why Visual & Formatting Errors Matter
+
+In downstream automated pipelines, visual reasoning mistakes and schema violations have distinct operational costs:
+
+- **Silent Numerical Corruption (Visual Mistakes):** Misreading a single SKU value in a financial table or miscounting occluded parts in QA introduces silent data corruption that passes downstream type checks unless caught by human review.
+- **Pipeline Breakage (Format Failures):** Returning prose or malformed JSON instead of the required `{"answer": "<value>"}` schema breaks automated parsers. Isolating format failures from visual mistakes tells engineering teams whether a model needs better prompting/structured-output enforcement or fundamentally lacks visual perception accuracy.
+- **Auditability & Reproducibility:** Archiving the exact manifest, rendered PNGs, and per-task raw model replies alongside SHA-256 hashes ensures any reported accuracy figure can be independently re-graded and verified.
