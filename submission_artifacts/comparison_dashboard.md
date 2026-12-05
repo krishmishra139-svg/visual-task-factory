@@ -1,10 +1,10 @@
 # Live Multimodal Benchmark Comparison Dashboard
 
 - **Evaluation Type:** `LIVE_REPEATED_SCALE_BENCHMARK`
-- **UTC Timestamp:** `2026-12-05T07:08:58.997305+00:00`
+- **UTC Timestamp:** `2026-12-05T08:54:51.091065+00:00`
 
-| Model | Runs | Tasks | Overall Acc (%) | 95% Wilson CI | Avg Latency (ms) | Visual Mistakes | Format Errors | API/ID Errors |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `gemini-3.5-flash-lite` | 1 | 45 | 93.33% (±0.0%) | [82.14%, 97.71%] | 4134.8 | 3 | 0 | 0 |
-| `cloudflare/@cf/meta/llama-3.2-11b-vision-instruct` | 1 | 45 | 71.11% (±0.0%) | [56.63%, 82.27%] | 1443.9 | 13 | 0 | 0 |
-| `openrouter/free` | 1 | 45 | 28.89% (±0.0%) | [17.73%, 43.37%] | 4179.2 | 0 | 32 | 0 |
+| Model | Identity Status | Runs | Tasks | End-to-End Acc (%) | Format-Compliant Acc (%) | 95% Wilson CI | Avg Latency (ms) | Visual Mistakes | Format Errors | API/ID Errors |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `gemini-3.5-flash-lite` | `VERIFIED` | 3 | 135 | 94.81% (±2.57%) | 95.52% | [89.68%, 97.47%] | 3047.1 | 6 | 0 | 1 |
+| `cloudflare/@cf/meta/llama-3.2-11b-vision-instruct` | `ENDPOINT_IDENTIFIED` | 3 | 135 | 71.85% (±1.28%) | 71.85% | [63.74%, 78.75%] | 1407.8 | 38 | 0 | 0 |
+| `zai/glm-4.6v-flash` | `VERIFIED` | 3 | 135 | 20.0% (±3.85%) | 100.0% | [14.12%, 27.54%] | 4583.0 | 0 | 31 | 77 |

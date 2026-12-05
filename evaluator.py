@@ -20,7 +20,7 @@ from generator import generate_dataset, generate_stratified_dataset
 from validator import validate_single_task, validate_dataset
 
 
-SUPPORTED_PROVIDERS = {"auto", "gemini", "groq", "openrouter", "mistral", "cloudflare"}
+SUPPORTED_PROVIDERS = {"auto", "gemini", "groq", "zai", "mistral", "cloudflare"}
 TRANSIENT_HTTP_CODES = {408, 429, 500, 502, 503, 504}
 
 
@@ -149,7 +149,7 @@ def classify_outcome(
 
 
 def detect_provider(model_name: str, provider: str | None = None) -> str:
-    """Resolves provider selection across ('auto', 'gemini', 'groq', 'openrouter', 'mistral', 'cloudflare')."""
+    """Resolves provider selection across ('auto', 'gemini', 'groq', 'zai', 'mistral', 'cloudflare')."""
     if provider is not None:
         normalized_p = provider.strip().lower()
         if normalized_p not in SUPPORTED_PROVIDERS:
@@ -158,12 +158,12 @@ def detect_provider(model_name: str, provider: str | None = None) -> str:
             return normalized_p
 
     m = model_name.strip().lower()
+    if m.startswith("zai/") or m.startswith("glm-"):
+        return "zai"
     if m.startswith("mistral/"):
         return "mistral"
     if m.startswith("cloudflare/") or m.startswith("@cf/"):
         return "cloudflare"
-    if m.startswith("openrouter/") or m.endswith(":free"):
-        return "openrouter"
     if m.startswith("groq/") or "/" in m:
         return "groq"
     return "gemini"
@@ -173,11 +173,11 @@ def _strip_provider_prefix(model_name: str, provider: str) -> str:
     lower = model_name.lower()
     if provider == "groq" and lower.startswith("groq/"):
         return model_name.split("/", 1)[1]
+    if provider == "zai" and lower.startswith("zai/"):
+        return model_name.split("/", 1)[1]
     if provider == "mistral" and lower.startswith("mistral/"):
         return model_name.split("/", 1)[1]
     if provider == "cloudflare" and lower.startswith("cloudflare/"):
-        return model_name.split("/", 1)[1]
-    if provider == "openrouter" and lower.startswith("openrouter/") and lower != "openrouter/free":
         return model_name.split("/", 1)[1]
     if provider == "gemini" and lower.startswith("models/"):
         return model_name.split("/", 1)[1]
@@ -187,19 +187,13 @@ def _strip_provider_prefix(model_name: str, provider: str) -> str:
 def verify_model_identity(requested_model: str, returned_model: str | None) -> tuple[str, bool]:
     """
     Strictly verifies whether the API returned the requested fixed model ID.
-    Dynamic routers (e.g. 'openrouter/free') are NEVER auto-verified as a single fixed model.
+    Normalizes leading 'models/' or provider prefixes; never substitutes requested_model when missing.
     """
     req_clean = requested_model.strip().lower()
-    if req_clean == "openrouter/free":
-        ret_raw = (returned_model or "").strip() or "UNKNOWN"
-        return ret_raw, False
-
-    for pref in ("groq/", "openrouter/", "mistral/", "cloudflare/", "models/"):
+    for pref in ("groq/", "zai/", "mistral/", "cloudflare/", "models/"):
         if req_clean.startswith(pref):
             req_clean = req_clean[len(pref):]
-    if req_clean.endswith(":free"):
-        req_base = req_clean[:-5]
-    elif req_clean.endswith("-latest"):
+    if req_clean.endswith("-latest"):
         req_base = req_clean[:-7]
     else:
         req_base = req_clean
@@ -243,6 +237,18 @@ def verify_live_provider_credentials_and_model(
             }
         except Exception as exc:
             raise RuntimeError(f"Live Gemini model '{model_name}' unavailable or invalid API key: {exc}") from exc
+
+    if resolved == "zai":
+        api_key = os.environ.get("ZAI_API_KEY")
+        if not api_key:
+            raise RuntimeError("Live evaluation aborted: ZAI_API_KEY environment variable is not set.")
+        api_model = _strip_provider_prefix(model_name, "zai")
+        return {
+            "provider": "zai",
+            "model_requested": model_name,
+            "registry_model_name": api_model,
+            "available": True,
+        }
 
     if resolved == "mistral":
         api_key = os.environ.get("MISTRAL_API_KEY")
@@ -312,18 +318,6 @@ def verify_live_provider_credentials_and_model(
             raise
         except Exception as exc:
             raise RuntimeError(f"Live Groq pre-flight check failed: {exc}") from exc
-
-    if resolved == "openrouter":
-        api_key = os.environ.get("OPENROUTER_API_KEY")
-        if not api_key:
-            raise RuntimeError("Live evaluation aborted: OPENROUTER_API_KEY environment variable is not set.")
-        api_model = _strip_provider_prefix(model_name, "openrouter")
-        return {
-            "provider": "openrouter",
-            "model_requested": model_name,
-            "registry_model_name": api_model,
-            "available": True,
-        }
 
     raise ValueError(f"Unsupported provider: {resolved}")
 
@@ -446,6 +440,72 @@ def query_gemini(
     raise last_err
 
 
+def query_zai(
+    image_path: str,
+    question: str,
+    model_name: str = "zai/glm-4.6v-flash",
+    timeout_sec: float = 45.0,
+    max_retries: int = 3,
+) -> dict:
+    """Adapter 2: Z.AI Multimodal Vision API (OpenAI-compatible PaaS v4 endpoint)."""
+    api_key = os.environ.get("ZAI_API_KEY")
+    if not api_key:
+        raise RuntimeError("ZAI_API_KEY environment variable is not set.")
+
+    api_model = _strip_provider_prefix(model_name, "zai")
+    b64 = _encode_image_b64(image_path)
+    payload = {
+        "model": api_model,
+        "messages": [
+            {
+                "role": "system",
+                "content": 'Output ONLY raw JSON: {"answer": "<value>"}. No explanation, no markdown, no extra keys.',
+            },
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
+                    {"type": "text", "text": build_strict_json_prompt(question)},
+                ],
+            },
+        ],
+        "max_tokens": 96,
+        "temperature": 0.0,
+    }
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "Accept-Language": "en-US,en",
+        "User-Agent": "VisualTaskFactory/1.0",
+    }
+
+    data, latency_ms, attempts = _post_json_with_retry(
+        "https://api.z.ai/api/paas/v4/chat/completions",
+        payload=payload,
+        headers=headers,
+        timeout_sec=timeout_sec,
+        max_retries=max_retries,
+    )
+    text = (data["choices"][0]["message"].get("content") or "").strip()
+    usage = data.get("usage", {})
+    returned_id, id_matched = verify_model_identity(model_name, data.get("model"))
+    return {
+        "provider": "zai",
+        "model_requested": model_name,
+        "model_returned": returned_id,
+        "model_identity_verified": id_matched,
+        "identity_verification_method": "API_RETURNED_MODEL_ID",
+        "attempts": attempts,
+        "text": text,
+        "latency_ms": latency_ms,
+        "token_usage": {
+            "input_tokens": usage.get("prompt_tokens"),
+            "output_tokens": usage.get("completion_tokens"),
+        },
+        "error": None,
+    }
+
+
 def query_mistral(
     image_path: str,
     question: str,
@@ -453,7 +513,7 @@ def query_mistral(
     timeout_sec: float = 30.0,
     max_retries: int = 3,
 ) -> dict:
-    """Adapter 2: Mistral AI Vision API (OpenAI-compatible chat completions)."""
+    """Adapter 3: Mistral AI Vision API (OpenAI-compatible chat completions)."""
     api_key = os.environ.get("MISTRAL_API_KEY")
     if not api_key:
         raise RuntimeError("MISTRAL_API_KEY environment variable is not set.")
@@ -515,7 +575,7 @@ def query_cloudflare(
     max_retries: int = 3,
 ) -> dict:
     """
-    Adapter 3: Cloudflare Workers AI Native Vision API (/ai/run/).
+    Adapter 4: Cloudflare Workers AI Native Vision API (/ai/run/).
     NOTE: Cloudflare's native /ai/run/{model} endpoint does not echo a model ID in its JSON body;
     identification is endpoint-URL-based and explicitly recorded as ENDPOINT_URL_BASED (not API-returned).
     """
@@ -573,7 +633,7 @@ def query_groq(
     timeout_sec: float = 30.0,
     max_retries: int = 3,
 ) -> dict:
-    """Adapter 4: Groq Cloud Multimodal API."""
+    """Adapter 5: Groq Cloud Multimodal API."""
     api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
         raise RuntimeError("GROQ_API_KEY environment variable is not set.")
@@ -627,77 +687,6 @@ def query_groq(
     }
 
 
-def query_openrouter(
-    image_path: str,
-    question: str,
-    model_name: str = "openrouter/free",
-    timeout_sec: float = 30.0,
-    max_retries: int = 3,
-) -> dict:
-    """
-    Adapter 5: OpenRouter Multimodal API.
-    Includes a strict JSON system instruction; dynamic routes like 'openrouter/free' are flagged as
-    DYNAMIC_ROUTER_MULTI_MODEL rather than a single fixed verified model.
-    """
-    api_key = os.environ.get("OPENROUTER_API_KEY")
-    if not api_key:
-        raise RuntimeError("OPENROUTER_API_KEY environment variable is not set.")
-
-    api_model = _strip_provider_prefix(model_name, "openrouter")
-    b64 = _encode_image_b64(image_path)
-    payload = {
-        "model": api_model,
-        "messages": [
-            {
-                "role": "system",
-                "content": 'Output ONLY raw JSON: {"answer": "<value>"}. No explanation, no markdown, no extra keys.',
-            },
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": build_strict_json_prompt(question)},
-                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
-                ],
-            },
-        ],
-        "max_tokens": 96,
-        "temperature": 0,
-    }
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://github.com/krishmishra139-svg/visual-task-factory",
-        "X-Title": "visual-task-factory",
-    }
-
-    data, latency_ms, attempts = _post_json_with_retry(
-        "https://openrouter.ai/api/v1/chat/completions",
-        payload=payload,
-        headers=headers,
-        timeout_sec=timeout_sec,
-        max_retries=max_retries,
-    )
-    text = (data["choices"][0]["message"].get("content") or "").strip()
-    usage = data.get("usage", {})
-    returned_id, id_matched = verify_model_identity(model_name, data.get("model"))
-    is_dynamic_router = model_name.strip().lower() == "openrouter/free"
-    return {
-        "provider": "openrouter",
-        "model_requested": model_name,
-        "model_returned": returned_id,
-        "model_identity_verified": id_matched,
-        "identity_verification_method": "DYNAMIC_ROUTER_MULTI_MODEL" if is_dynamic_router else "API_RETURNED_MODEL_ID",
-        "attempts": attempts,
-        "text": text,
-        "latency_ms": latency_ms,
-        "token_usage": {
-            "input_tokens": usage.get("prompt_tokens"),
-            "output_tokens": usage.get("completion_tokens"),
-        },
-        "error": None,
-    }
-
-
 def query_multimodal_model(
     image_path: str,
     question: str,
@@ -706,16 +695,16 @@ def query_multimodal_model(
     timeout_sec: float = 30.0,
     max_retries: int = 3,
 ) -> dict:
-    """Unified provider dispatcher across Google Gemini, Mistral AI, Cloudflare Workers AI, OpenRouter, and Groq."""
+    """Unified provider dispatcher across Google Gemini, Z.AI, Cloudflare Workers AI, Mistral AI, and Groq."""
     resolved = detect_provider(model_name, provider)
     if resolved == "gemini":
         return query_gemini(image_path, question, model_name=model_name, timeout_sec=timeout_sec, max_retries=max_retries)
+    if resolved == "zai":
+        return query_zai(image_path, question, model_name=model_name, timeout_sec=max(timeout_sec, 45.0), max_retries=max_retries)
     if resolved == "mistral":
         return query_mistral(image_path, question, model_name=model_name, timeout_sec=timeout_sec, max_retries=max_retries)
     if resolved == "cloudflare":
         return query_cloudflare(image_path, question, model_name=model_name, timeout_sec=max(timeout_sec, 45.0), max_retries=max_retries)
-    if resolved == "openrouter":
-        return query_openrouter(image_path, question, model_name=model_name, timeout_sec=timeout_sec, max_retries=max_retries)
     if resolved == "groq":
         return query_groq(image_path, question, model_name=model_name, timeout_sec=timeout_sec, max_retries=max_retries)
     raise ValueError(f"Unrecognized resolved provider: {resolved}")
@@ -817,8 +806,8 @@ def evaluate_dataset(
             else:
                 key_map = {
                     "gemini": "GEMINI_API_KEY",
+                    "zai": "ZAI_API_KEY",
                     "groq": "GROQ_API_KEY",
-                    "openrouter": "OPENROUTER_API_KEY",
                     "mistral": "MISTRAL_API_KEY",
                 }
                 if not os.environ.get(key_map[resolved_p]):
@@ -899,7 +888,7 @@ def evaluate_dataset(
                         "message": str(exc),
                     },
                 }
-            default_delay = 1.5 if resolved_provider in ("mistral", "cloudflare") else (2.5 if resolved_provider in ("groq", "openrouter") else 0.5)
+            default_delay = 1.5 if resolved_provider in ("zai", "mistral", "cloudflare") else (2.5 if resolved_provider == "groq" else 0.5)
             delay = request_delay_sec if request_delay_sec is not None else default_delay
             time.sleep(delay)
 
@@ -912,7 +901,6 @@ def evaluate_dataset(
         verification_methods.add(ver_method)
         id_verified = bool(call_res.get("model_identity_verified", False)) and returned_model_val.upper() != "UNKNOWN"
 
-        # Only quarantine as UNVERIFIED_MODEL_IDENTITY when an API-returned fixed-model check fails
         if err_obj is None and ver_method == "API_RETURNED_MODEL_ID" and not id_verified:
             identity_mismatch_count += 1
             unverified_identity_tasks.append({
@@ -1012,8 +1000,6 @@ def evaluate_dataset(
         identity_status = "OFFLINE_SIMULATION"
     elif answered_count == 0:
         identity_status = "UNVERIFIED_QUARANTINED"
-    elif "DYNAMIC_ROUTER_MULTI_MODEL" in verification_methods:
-        identity_status = "DYNAMIC_ROUTER_MULTI_MODEL"
     elif "ENDPOINT_URL_BASED" in verification_methods:
         identity_status = "ENDPOINT_IDENTIFIED"
     else:
@@ -1249,6 +1235,7 @@ def compare_models(
     target_models = models or [
         "gemini-3.5-flash-lite",
         "cloudflare/@cf/meta/llama-3.2-11b-vision-instruct",
+        "zai/glm-4.6v-flash",
     ]
     leaderboard = []
 
@@ -1266,7 +1253,7 @@ def compare_models(
             verify_registry=verify_registry,
         )
         rel = rep["reliability_summary"]
-        is_usable = rep["model_identity_status"] in ("VERIFIED", "ENDPOINT_IDENTIFIED", "DYNAMIC_ROUTER_MULTI_MODEL", "OFFLINE_SIMULATION")
+        is_usable = rep["model_identity_status"] in ("VERIFIED", "ENDPOINT_IDENTIFIED", "OFFLINE_SIMULATION")
         leaderboard.append({
             "run_id": rep["reproducibility_metadata"]["run_id"],
             "manifest_sha256": rep["reproducibility_metadata"]["manifest_sha256"],
@@ -1327,6 +1314,7 @@ def benchmark_models_repeated(
     target_models = models or [
         "gemini-3.5-flash-lite",
         "cloudflare/@cf/meta/llama-3.2-11b-vision-instruct",
+        "zai/glm-4.6v-flash",
     ]
     base_dir = Path(output_dir)
     base_dir.mkdir(parents=True, exist_ok=True)
@@ -1368,11 +1356,8 @@ def benchmark_models_repeated(
                 )
 
             rel = rep["reliability_summary"]
-            # Normalize legacy run_1 identity status for cloudflare / openrouter/free if reused
             id_status = rep.get("model_identity_status", "VERIFIED")
-            if m.strip().lower() == "openrouter/free":
-                id_status = "DYNAMIC_ROUTER_MULTI_MODEL"
-            elif m.strip().lower().startswith("cloudflare/") or m.strip().lower().startswith("@cf/"):
+            if m.strip().lower().startswith("cloudflare/") or m.strip().lower().startswith("@cf/"):
                 id_status = "ENDPOINT_IDENTIFIED"
 
             for r in rep.get("detailed_results", []):
@@ -1477,19 +1462,6 @@ def generate_comparison_dashboard_md(
             f"{acc_str} | {fc_str} | [{ci[0]}%, {ci[1]}%] | {m['mean_latency_ms']} | {m['total_visual_mistakes']} | "
             f"{m['total_format_errors']} | {m['total_api_or_identity_errors']} |"
         )
-
-    # Separate breakdown for dynamic routers (e.g., openrouter/free)
-    router_sections = [m for m in data.get("models_benchmarked", []) if len(m.get("by_returned_model", {})) > 1]
-    if router_sections:
-        lines.extend(["", "## Per-Returned-Model Breakdown (Dynamic Routes)", ""])
-        lines.append("| Requested Route | Actual Returned Model | Tasks | End-to-End Acc (%) | Format-Compliant Acc (%) | Visual Mistakes | Format Errors |")
-        lines.append("| :--- | :--- | :---: | :---: | :---: | :---: | :---: |")
-        for m in router_sections:
-            for rm, st in sorted(m["by_returned_model"].items()):
-                fc = f"{st['format_compliant_accuracy_pct']}%" if st.get("format_compliant_accuracy_pct") is not None else "N/A"
-                lines.append(
-                    f"| `{m['model_requested']}` | `{rm}` | {st['total']} | {st['end_to_end_accuracy_pct']}% | {fc} | {st['visual_mistakes']} | {st['format_errors']} |"
-                )
 
     content = "\n".join(lines) + "\n"
     Path(output_md).parent.mkdir(parents=True, exist_ok=True)
