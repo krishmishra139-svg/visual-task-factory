@@ -186,12 +186,16 @@ def _strip_provider_prefix(model_name: str, provider: str) -> str:
 
 def verify_model_identity(requested_model: str, returned_model: str | None) -> tuple[str, bool]:
     """
-    Strictly verifies whether the API returned the requested model ID.
-    Normalizes leading 'models/' or provider prefixes; never substitutes requested_model when missing.
+    Strictly verifies whether the API returned the requested fixed model ID.
+    Dynamic routers (e.g. 'openrouter/free') are NEVER auto-verified as a single fixed model.
     """
     req_clean = requested_model.strip().lower()
+    if req_clean == "openrouter/free":
+        ret_raw = (returned_model or "").strip() or "UNKNOWN"
+        return ret_raw, False
+
     for pref in ("groq/", "openrouter/", "mistral/", "cloudflare/", "models/"):
-        if req_clean.startswith(pref) and req_clean != "openrouter/free":
+        if req_clean.startswith(pref):
             req_clean = req_clean[len(pref):]
     if req_clean.endswith(":free"):
         req_base = req_clean[:-5]
@@ -207,9 +211,6 @@ def verify_model_identity(requested_model: str, returned_model: str | None) -> t
     ret_clean = ret_raw.lower()
     if ret_clean.startswith("models/"):
         ret_clean = ret_clean[len("models/"):]
-
-    if req_clean == "openrouter/free":
-        return ret_raw, True
 
     matched = (
         ret_clean == req_clean
@@ -392,7 +393,7 @@ def query_gemini(
     timeout_sec: float = 30.0,
     max_retries: int = 3,
 ) -> dict:
-    """Adapter 1: Google Gemini Vision API with strict JSON mode, timeout, retry & strict model identity check."""
+    """Adapter 1: Google Gemini Vision API with strict JSON mode & API-returned model identity check."""
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY environment variable is not set.")
@@ -424,6 +425,7 @@ def query_gemini(
                 "model_requested": model_name,
                 "model_returned": returned_id,
                 "model_identity_verified": id_matched,
+                "identity_verification_method": "API_RETURNED_MODEL_ID",
                 "attempts": attempt,
                 "text": resp.text.strip() if resp.text else "",
                 "latency_ms": latency_ms,
@@ -493,6 +495,7 @@ def query_mistral(
         "model_requested": model_name,
         "model_returned": returned_id,
         "model_identity_verified": id_matched,
+        "identity_verification_method": "API_RETURNED_MODEL_ID",
         "attempts": attempts,
         "text": text,
         "latency_ms": latency_ms,
@@ -511,7 +514,11 @@ def query_cloudflare(
     timeout_sec: float = 45.0,
     max_retries: int = 3,
 ) -> dict:
-    """Adapter 3: Cloudflare Workers AI Native Vision API (/ai/run/)."""
+    """
+    Adapter 3: Cloudflare Workers AI Native Vision API (/ai/run/).
+    NOTE: Cloudflare's native /ai/run/{model} endpoint does not echo a model ID in its JSON body;
+    identification is endpoint-URL-based and explicitly recorded as ENDPOINT_URL_BASED (not API-returned).
+    """
     account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
     api_token = os.environ.get("CLOUDFLARE_API_TOKEN")
     if not account_id or not api_token:
@@ -542,12 +549,12 @@ def query_cloudflare(
     raw_resp = result_obj.get("response")
     text = json.dumps(raw_resp) if isinstance(raw_resp, (dict, list)) else str(raw_resp or "").strip()
     usage = result_obj.get("usage", {}) if isinstance(result_obj, dict) else {}
-    returned_id, id_matched = verify_model_identity(model_name, api_model)
     return {
         "provider": "cloudflare",
         "model_requested": model_name,
-        "model_returned": returned_id,
-        "model_identity_verified": id_matched,
+        "model_returned": f"endpoint:{api_model}",
+        "model_identity_verified": False,
+        "identity_verification_method": "ENDPOINT_URL_BASED",
         "attempts": attempts,
         "text": text,
         "latency_ms": latency_ms,
@@ -608,6 +615,7 @@ def query_groq(
         "model_requested": model_name,
         "model_returned": returned_id,
         "model_identity_verified": id_matched,
+        "identity_verification_method": "API_RETURNED_MODEL_ID",
         "attempts": attempts,
         "text": text,
         "latency_ms": latency_ms,
@@ -626,7 +634,11 @@ def query_openrouter(
     timeout_sec: float = 30.0,
     max_retries: int = 3,
 ) -> dict:
-    """Adapter 5: OpenRouter Multimodal API (supports free-tier vision models)."""
+    """
+    Adapter 5: OpenRouter Multimodal API.
+    Includes a strict JSON system instruction; dynamic routes like 'openrouter/free' are flagged as
+    DYNAMIC_ROUTER_MULTI_MODEL rather than a single fixed verified model.
+    """
     api_key = os.environ.get("OPENROUTER_API_KEY")
     if not api_key:
         raise RuntimeError("OPENROUTER_API_KEY environment variable is not set.")
@@ -637,12 +649,16 @@ def query_openrouter(
         "model": api_model,
         "messages": [
             {
+                "role": "system",
+                "content": 'Output ONLY raw JSON: {"answer": "<value>"}. No explanation, no markdown, no extra keys.',
+            },
+            {
                 "role": "user",
                 "content": [
                     {"type": "text", "text": build_strict_json_prompt(question)},
                     {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
                 ],
-            }
+            },
         ],
         "max_tokens": 96,
         "temperature": 0,
@@ -664,11 +680,13 @@ def query_openrouter(
     text = (data["choices"][0]["message"].get("content") or "").strip()
     usage = data.get("usage", {})
     returned_id, id_matched = verify_model_identity(model_name, data.get("model"))
+    is_dynamic_router = model_name.strip().lower() == "openrouter/free"
     return {
         "provider": "openrouter",
         "model_requested": model_name,
         "model_returned": returned_id,
         "model_identity_verified": id_matched,
+        "identity_verification_method": "DYNAMIC_ROUTER_MULTI_MODEL" if is_dynamic_router else "API_RETURNED_MODEL_ID",
         "attempts": attempts,
         "text": text,
         "latency_ms": latency_ms,
@@ -703,7 +721,7 @@ def query_multimodal_model(
     raise ValueError(f"Unrecognized resolved provider: {resolved}")
 
 
-def preflight_single_image_test(models: list[str], manifest_path: str = "live_scale_benchmark/run_1_seed_42/manifest.json") -> list[dict]:
+def preflight_single_image_test(models: list[str], manifest_path: str = "live_scale_45/run_1_seed_42/manifest.json") -> list[dict]:
     """Tests each candidate model on 1 image before spending quota on a full benchmark run."""
     with open(manifest_path, "r", encoding="utf-8") as f:
         sample = json.load(f)[0]
@@ -713,7 +731,8 @@ def preflight_single_image_test(models: list[str], manifest_path: str = "live_sc
             res = query_multimodal_model(sample["image_path"], sample["question"], model_name=m, max_retries=1)
             checks.append({
                 "model_requested": m,
-                "ok": res["model_identity_verified"],
+                "ok": bool(res["text"]),
+                "identity_verification_method": res.get("identity_verification_method"),
                 "model_returned": res["model_returned"],
                 "raw_text": res["text"],
                 "latency_ms": res["latency_ms"],
@@ -723,6 +742,7 @@ def preflight_single_image_test(models: list[str], manifest_path: str = "live_sc
             checks.append({
                 "model_requested": m,
                 "ok": False,
+                "identity_verification_method": "FAILED",
                 "model_returned": "UNKNOWN",
                 "raw_text": "",
                 "latency_ms": 0.0,
@@ -756,6 +776,7 @@ def simulate_model_response(task: dict, model_name: str = "offline-simulated-bas
         "model_requested": model_name,
         "model_returned": "OFFLINE_SIMULATED_BASELINE",
         "model_identity_verified": True,
+        "identity_verification_method": "OFFLINE_SIMULATION",
         "attempts": 1,
         "text": json.dumps({"answer": ans}),
         "latency_ms": latency_ms,
@@ -818,6 +839,7 @@ def evaluate_dataset(
     unverified_identity_tasks = []
     by_type = {}
     by_difficulty = {}
+    by_returned_model = {}
     api_failure_breakdown = {}
     format_failure_breakdown = {}
     model_mistake_breakdown = {}
@@ -830,6 +852,7 @@ def evaluate_dataset(
     strict_json_compliant_count = 0
     identity_mismatch_count = 0
     returned_models = set()
+    verification_methods = set()
 
     for task in tasks:
         verdict = validate_single_task(task)
@@ -865,6 +888,7 @@ def evaluate_dataset(
                     "model_requested": model_name,
                     "model_returned": "UNKNOWN",
                     "model_identity_verified": False,
+                    "identity_verification_method": "FAILED",
                     "attempts": max_retries,
                     "text": "",
                     "latency_ms": 0.0,
@@ -884,9 +908,12 @@ def evaluate_dataset(
             err_obj = {"category": "API_ERROR", "http_status": None, "message": err_obj}
 
         returned_model_val = (call_res.get("model_returned") or "UNKNOWN").strip() or "UNKNOWN"
+        ver_method = call_res.get("identity_verification_method", "API_RETURNED_MODEL_ID")
+        verification_methods.add(ver_method)
         id_verified = bool(call_res.get("model_identity_verified", False)) and returned_model_val.upper() != "UNKNOWN"
 
-        if err_obj is None and not id_verified:
+        # Only quarantine as UNVERIFIED_MODEL_IDENTITY when an API-returned fixed-model check fails
+        if err_obj is None and ver_method == "API_RETURNED_MODEL_ID" and not id_verified:
             identity_mismatch_count += 1
             unverified_identity_tasks.append({
                 "task_id": task["task_id"],
@@ -905,6 +932,10 @@ def evaluate_dataset(
             latencies.append(call_res["latency_ms"])
             by_type[t_type]["answered"] += 1
             by_difficulty[diff]["answered"] += 1
+            by_returned_model.setdefault(
+                returned_model_val, {"total": 0, "passed": 0, "visual_mistakes": 0, "format_errors": 0}
+            )
+            by_returned_model[returned_model_val]["total"] += 1
         else:
             api_error_count += 1
             by_type[t_type]["api_errors"] += 1
@@ -929,6 +960,7 @@ def evaluate_dataset(
         if outcome_group == "model_correct":
             by_type[t_type]["passed"] += 1
             by_difficulty[diff]["passed"] += 1
+            by_returned_model[returned_model_val]["passed"] += 1
         elif outcome_group == "api_failure":
             cat = failure_reason or "API_ERROR"
             api_failure_breakdown[cat] = api_failure_breakdown.get(cat, 0) + 1
@@ -936,10 +968,12 @@ def evaluate_dataset(
             format_error_count += 1
             by_type[t_type]["format_errors"] += 1
             by_difficulty[diff]["format_errors"] += 1
+            by_returned_model[returned_model_val]["format_errors"] += 1
             cat = failure_reason or "Invalid JSON answer format"
             format_failure_breakdown[cat] = format_failure_breakdown.get(cat, 0) + 1
         elif outcome_group == "model_mistake":
             model_mistake_count += 1
+            by_returned_model[returned_model_val]["visual_mistakes"] += 1
             cat = failure_reason or "Wrong answer value"
             model_mistake_breakdown[cat] = model_mistake_breakdown.get(cat, 0) + 1
 
@@ -952,6 +986,7 @@ def evaluate_dataset(
             "model_requested": call_res.get("model_requested", model_name),
             "model_returned": returned_model_val,
             "model_identity_verified": id_verified,
+            "identity_verification_method": ver_method,
             "attempts": call_res.get("attempts", 1),
             "question": task["question"],
             "ground_truth": task["ground_truth"],
@@ -971,14 +1006,22 @@ def evaluate_dataset(
     total = len(results)
     answered_count = total - api_error_count
     passed_count = sum(1 for r in results if r["passed"])
+    format_compliant_count = passed_count + model_mistake_count
 
-    identity_status = (
-        "OFFLINE_SIMULATION"
-        if dry_run
-        else ("VERIFIED" if answered_count > 0 else "UNVERIFIED_QUARANTINED")
-    )
+    if dry_run:
+        identity_status = "OFFLINE_SIMULATION"
+    elif answered_count == 0:
+        identity_status = "UNVERIFIED_QUARANTINED"
+    elif "DYNAMIC_ROUTER_MULTI_MODEL" in verification_methods:
+        identity_status = "DYNAMIC_ROUTER_MULTI_MODEL"
+    elif "ENDPOINT_URL_BASED" in verification_methods:
+        identity_status = "ENDPOINT_IDENTIFIED"
+    else:
+        identity_status = "VERIFIED"
+
     verified_model_accuracy = round((passed_count / answered_count) * 100, 2) if answered_count else None
     verified_model_ci = wilson_confidence_interval(passed_count, answered_count) if answered_count else None
+    format_compliant_accuracy = round((passed_count / format_compliant_count) * 100, 2) if format_compliant_count else None
     end_to_end_accuracy = round((passed_count / total) * 100, 2) if total else 0.0
     end_to_end_ci = wilson_confidence_interval(passed_count, total)
     avg_latency = round(sum(latencies) / len(latencies), 1) if latencies else 0.0
@@ -994,6 +1037,11 @@ def evaluate_dataset(
         stats["answered_ci_95_pct"] = wilson_confidence_interval(stats["passed"], stats["answered"]) if stats["answered"] else None
         stats["accuracy_pct"] = round((stats["passed"] / stats["total"]) * 100, 2) if stats["total"] else 0.0
         stats["ci_95_pct"] = wilson_confidence_interval(stats["passed"], stats["total"])
+
+    for m_stats in by_returned_model.values():
+        m_stats["end_to_end_accuracy_pct"] = round((m_stats["passed"] / m_stats["total"]) * 100, 2) if m_stats["total"] else 0.0
+        fc = m_stats["passed"] + m_stats["visual_mistakes"]
+        m_stats["format_compliant_accuracy_pct"] = round((m_stats["passed"] / fc) * 100, 2) if fc else None
 
     report = {
         "evaluation_type": evaluation_type,
@@ -1014,6 +1062,7 @@ def evaluate_dataset(
         "model_requested": "offline-simulated-baseline" if dry_run else model_name,
         "models_returned_by_api": sorted(returned_models),
         "model_identity_status": identity_status,
+        "identity_verification_methods": sorted(verification_methods),
         "model_identity_mismatches": identity_mismatch_count,
         "unverified_identity_tasks": unverified_identity_tasks,
         "strict_json_compliance_pct": round((strict_json_compliant_count / answered_count) * 100, 2) if answered_count else 0.0,
@@ -1032,6 +1081,7 @@ def evaluate_dataset(
             "answered_only_ci_95_pct": verified_model_ci if verified_model_ci is not None else [0.0, 0.0],
             "verified_model_accuracy_pct": verified_model_accuracy,
             "verified_model_ci_95_pct": verified_model_ci,
+            "format_compliant_accuracy_pct": format_compliant_accuracy,
             "end_to_end_accuracy_pct": end_to_end_accuracy,
             "end_to_end_ci_95_pct": end_to_end_ci,
         },
@@ -1045,6 +1095,7 @@ def evaluate_dataset(
         "total_token_usage": {"input_tokens": total_input_tokens, "output_tokens": total_output_tokens},
         "accuracy_by_task_type": by_type,
         "accuracy_by_difficulty": by_difficulty,
+        "accuracy_by_returned_model": by_returned_model,
         "api_failure_analysis": api_failure_breakdown,
         "format_failure_analysis": format_failure_breakdown,
         "model_mistake_analysis": model_mistake_breakdown,
@@ -1127,14 +1178,14 @@ def evaluate_multiseed(
 
     seed_accs = [r["overall_accuracy_pct"] for r in per_seed_summaries]
     mean_acc = round(statistics.mean(seed_accs), 2)
-    std_acc = round(statistics.stdev(seed_accs), 2) if len(seed_accs) > 1 else 0.0
+    std_acc = round(statistics.stdev(seed_accs), 2) if len(seed_accs) > 1 else None
 
     type_summary = {
         k: {
             "total_tasks": d["total"],
             "passed_tasks": d["passed"],
             "mean_accuracy_pct": round(statistics.mean(d["seed_accs"]), 2),
-            "std_dev_pct": round(statistics.stdev(d["seed_accs"]), 2) if len(d["seed_accs"]) > 1 else 0.0,
+            "std_dev_pct": round(statistics.stdev(d["seed_accs"]), 2) if len(d["seed_accs"]) > 1 else None,
             "pooled_ci_95_pct": wilson_confidence_interval(d["passed"], d["total"]),
         }
         for k, d in agg_by_type.items()
@@ -1144,7 +1195,7 @@ def evaluate_multiseed(
             "total_tasks": d["total"],
             "passed_tasks": d["passed"],
             "mean_accuracy_pct": round(statistics.mean(d["seed_accs"]), 2),
-            "std_dev_pct": round(statistics.stdev(d["seed_accs"]), 2) if len(d["seed_accs"]) > 1 else 0.0,
+            "std_dev_pct": round(statistics.stdev(d["seed_accs"]), 2) if len(d["seed_accs"]) > 1 else None,
             "pooled_ci_95_pct": wilson_confidence_interval(d["passed"], d["total"]),
         }
         for k, d in agg_by_diff.items()
@@ -1197,7 +1248,6 @@ def compare_models(
 
     target_models = models or [
         "gemini-3.5-flash-lite",
-        "gemini-3.5-flash",
         "cloudflare/@cf/meta/llama-3.2-11b-vision-instruct",
     ]
     leaderboard = []
@@ -1216,7 +1266,7 @@ def compare_models(
             verify_registry=verify_registry,
         )
         rel = rep["reliability_summary"]
-        is_verified = rep["model_identity_status"] in ("VERIFIED", "OFFLINE_SIMULATION")
+        is_usable = rep["model_identity_status"] in ("VERIFIED", "ENDPOINT_IDENTIFIED", "DYNAMIC_ROUTER_MULTI_MODEL", "OFFLINE_SIMULATION")
         leaderboard.append({
             "run_id": rep["reproducibility_metadata"]["run_id"],
             "manifest_sha256": rep["reproducibility_metadata"]["manifest_sha256"],
@@ -1227,12 +1277,13 @@ def compare_models(
             "model_identity_mismatches": rep["model_identity_mismatches"],
             "strict_json_compliance_pct": rep["strict_json_compliance_pct"],
             "sample_tier": rep["sample_tier"],
-            "verified_model_accuracy_pct": rel["verified_model_accuracy_pct"] if is_verified else None,
-            "verified_model_ci_95_pct": rel["verified_model_ci_95_pct"] if is_verified else None,
-            "answered_only_accuracy_pct": rel["answered_only_accuracy_pct"] if is_verified else None,
-            "answered_only_ci_95_pct": rel["answered_only_ci_95_pct"] if is_verified else None,
-            "end_to_end_accuracy_pct": rel["end_to_end_accuracy_pct"] if is_verified else None,
-            "end_to_end_ci_95_pct": rel["end_to_end_ci_95_pct"] if is_verified else None,
+            "verified_model_accuracy_pct": rel["verified_model_accuracy_pct"] if is_usable else None,
+            "verified_model_ci_95_pct": rel["verified_model_ci_95_pct"] if is_usable else None,
+            "format_compliant_accuracy_pct": rel.get("format_compliant_accuracy_pct") if is_usable else None,
+            "answered_only_accuracy_pct": rel["answered_only_accuracy_pct"] if is_usable else None,
+            "answered_only_ci_95_pct": rel["answered_only_ci_95_pct"] if is_usable else None,
+            "end_to_end_accuracy_pct": rel["end_to_end_accuracy_pct"] if is_usable else None,
+            "end_to_end_ci_95_pct": rel["end_to_end_ci_95_pct"] if is_usable else None,
             "passed": f"{rel['model_correct']}/{rep['total_tasks']}",
             "model_visual_mistakes": rel["model_visual_mistakes"],
             "format_compliance_failures": rel["format_compliance_failures"],
@@ -1240,8 +1291,9 @@ def compare_models(
             "quarantined_count": rep["quarantined_count"],
             "avg_latency_ms": rep["avg_latency_ms"],
             "total_tokens": rep["total_token_usage"],
-            "accuracy_by_task_type": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_task_type"].items()} if is_verified else None,
-            "accuracy_by_difficulty": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_difficulty"].items()} if is_verified else None,
+            "accuracy_by_task_type": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_task_type"].items()} if is_usable else None,
+            "accuracy_by_difficulty": {k: v["accuracy_pct"] for k, v in rep["accuracy_by_difficulty"].items()} if is_usable else None,
+            "accuracy_by_returned_model": rep.get("accuracy_by_returned_model"),
         })
 
     summary = {
@@ -1259,21 +1311,21 @@ def compare_models(
 
 def benchmark_models_repeated(
     models: list[str] | None = None,
-    easy_count: int = 30,
-    medium_count: int = 35,
-    hard_count: int = 35,
-    runs: int = 2,
-    output_dir: str = "live_scale_benchmark",
+    easy_count: int = 15,
+    medium_count: int = 15,
+    hard_count: int = 15,
+    runs: int = 3,
+    output_dir: str = "live_scale_45",
     report_path: str = "submission_artifacts/live_multimodel_scale_report.json",
     dry_run: bool = False,
     timeout_sec: float = 30.0,
     max_retries: int = 3,
     same_manifest_across_runs: bool = True,
     request_delay_sec: float | None = None,
+    reuse_existing_runs: bool = True,
 ) -> dict:
     target_models = models or [
         "gemini-3.5-flash-lite",
-        "gemini-3.5-flash",
         "cloudflare/@cf/meta/llama-3.2-11b-vision-instruct",
     ]
     base_dir = Path(output_dir)
@@ -1290,6 +1342,8 @@ def benchmark_models_repeated(
     for m in target_models:
         safe_m = re.sub(r"[^a-zA-Z0-9_-]", "_", m)
         run_records = []
+        agg_returned = {}
+
         for r_idx in range(1, runs + 1):
             seed_val = 42 if same_manifest_across_runs else (42 + (r_idx - 1) * 100)
             run_dir = shared_dir if same_manifest_across_runs else (base_dir / f"run_{r_idx}_seed_{seed_val}")
@@ -1298,24 +1352,48 @@ def benchmark_models_repeated(
                 generate_stratified_dataset(
                     easy_count=easy_count, medium_count=medium_count, hard_count=hard_count, output_dir=str(run_dir), seed=seed_val
                 )
-            rep = evaluate_dataset(
-                manifest_path=str(manifest_file),
-                report_path=str(run_dir / f"eval_{safe_m}_run{r_idx}.json"),
-                model_name=m,
-                provider="auto",
-                dry_run=dry_run,
-                timeout_sec=timeout_sec,
-                max_retries=max_retries,
-                request_delay_sec=request_delay_sec,
-            )
+            rep_file = run_dir / f"eval_{safe_m}_run{r_idx}.json"
+            if reuse_existing_runs and rep_file.exists():
+                rep = json.loads(rep_file.read_text(encoding="utf-8"))
+            else:
+                rep = evaluate_dataset(
+                    manifest_path=str(manifest_file),
+                    report_path=str(rep_file),
+                    model_name=m,
+                    provider="auto",
+                    dry_run=dry_run,
+                    timeout_sec=timeout_sec,
+                    max_retries=max_retries,
+                    request_delay_sec=request_delay_sec,
+                )
+
             rel = rep["reliability_summary"]
+            # Normalize legacy run_1 identity status for cloudflare / openrouter/free if reused
+            id_status = rep.get("model_identity_status", "VERIFIED")
+            if m.strip().lower() == "openrouter/free":
+                id_status = "DYNAMIC_ROUTER_MULTI_MODEL"
+            elif m.strip().lower().startswith("cloudflare/") or m.strip().lower().startswith("@cf/"):
+                id_status = "ENDPOINT_IDENTIFIED"
+
+            for r in rep.get("detailed_results", []):
+                rm = r.get("model_returned", "UNKNOWN")
+                if r.get("outcome_group") != "api_failure":
+                    agg_returned.setdefault(rm, {"total": 0, "passed": 0, "visual_mistakes": 0, "format_errors": 0})
+                    agg_returned[rm]["total"] += 1
+                    if r.get("outcome_group") == "model_correct":
+                        agg_returned[rm]["passed"] += 1
+                    elif r.get("outcome_group") == "model_mistake":
+                        agg_returned[rm]["visual_mistakes"] += 1
+                    elif r.get("outcome_group") == "format_failure":
+                        agg_returned[rm]["format_errors"] += 1
+
             run_records.append({
                 "run": r_idx,
                 "seed": seed_val,
                 "run_id": rep["reproducibility_metadata"]["run_id"],
                 "manifest_sha256": rep["reproducibility_metadata"]["manifest_sha256"],
                 "models_returned": rep["models_returned_by_api"],
-                "model_identity_status": rep["model_identity_status"],
+                "model_identity_status": id_status,
                 "total_tasks": rep["total_tasks"],
                 "valid_model_responses": rel["valid_model_responses"],
                 "model_correct": rel["model_correct"],
@@ -1330,23 +1408,35 @@ def benchmark_models_repeated(
                 "accuracy_by_difficulty": rep["accuracy_by_difficulty"],
             })
 
+        for rm_stats in agg_returned.values():
+            rm_stats["end_to_end_accuracy_pct"] = round((rm_stats["passed"] / rm_stats["total"]) * 100, 2) if rm_stats["total"] else 0.0
+            fc = rm_stats["passed"] + rm_stats["visual_mistakes"]
+            rm_stats["format_compliant_accuracy_pct"] = round((rm_stats["passed"] / fc) * 100, 2) if fc else None
+
         e2e_accs = [x["end_to_end_accuracy_pct"] for x in run_records]
         tot_correct = sum(x["model_correct"] for x in run_records)
         tot_tasks = sum(x["total_tasks"] for x in run_records)
         tot_valid = sum(x["valid_model_responses"] for x in run_records)
+        tot_visual_err = sum(x["model_visual_mistakes"] for x in run_records)
+        tot_fmt_err = sum(x["format_compliance_failures"] for x in run_records)
+        fc_total = tot_correct + tot_visual_err
+
         model_summaries.append({
             "model_requested": m,
+            "model_identity_status": run_records[-1]["model_identity_status"],
             "runs_completed": runs,
             "tasks_per_run": easy_count + medium_count + hard_count,
             "total_tasks_across_runs": tot_tasks,
             "mean_end_to_end_accuracy_pct": round(statistics.mean(e2e_accs), 2),
-            "std_dev_across_runs_pct": round(statistics.stdev(e2e_accs), 2) if len(e2e_accs) > 1 else 0.0,
+            "std_dev_across_runs_pct": round(statistics.stdev(e2e_accs), 2) if len(e2e_accs) > 1 else None,
             "pooled_end_to_end_ci_95_pct": wilson_confidence_interval(tot_correct, tot_tasks),
             "pooled_verified_model_accuracy_pct": round((tot_correct / tot_valid) * 100, 2) if tot_valid else None,
-            "total_visual_mistakes": sum(x["model_visual_mistakes"] for x in run_records),
-            "total_format_errors": sum(x["format_compliance_failures"] for x in run_records),
+            "pooled_format_compliant_accuracy_pct": round((tot_correct / fc_total) * 100, 2) if fc_total else None,
+            "total_visual_mistakes": tot_visual_err,
+            "total_format_errors": tot_fmt_err,
             "total_api_or_identity_errors": sum(x["api_or_identity_failures"] for x in run_records),
             "mean_latency_ms": round(statistics.mean(x["avg_latency_ms"] for x in run_records), 1),
+            "by_returned_model": agg_returned,
             "per_run_results": run_records,
         })
 
@@ -1365,7 +1455,7 @@ def generate_comparison_dashboard_md(
     report_path: str = "submission_artifacts/live_multimodel_scale_report.json",
     output_md: str = "submission_artifacts/comparison_dashboard.md",
 ) -> str:
-    """Generates a clean Markdown comparison table from a live scale benchmark report."""
+    """Generates a clean Markdown comparison table with identity verification method & format-compliant accuracy."""
     data = json.loads(Path(report_path).read_text(encoding="utf-8"))
     lines = [
         "# Live Multimodal Benchmark Comparison Dashboard",
@@ -1373,17 +1463,34 @@ def generate_comparison_dashboard_md(
         f"- **Evaluation Type:** `{data.get('evaluation_type')}`",
         f"- **UTC Timestamp:** `{data.get('utc_timestamp')}`",
         "",
-        "| Model | Runs | Tasks | Overall Acc (%) | 95% Wilson CI | Avg Latency (ms) | Visual Mistakes | Format Errors | API/ID Errors |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Model | Identity Status | Runs | Tasks | End-to-End Acc (%) | Format-Compliant Acc (%) | 95% Wilson CI | Avg Latency (ms) | Visual Mistakes | Format Errors | API/ID Errors |",
+        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for m in data.get("models_benchmarked", []):
         ci = m.get("pooled_end_to_end_ci_95_pct", [0.0, 0.0])
+        std = m.get("std_dev_across_runs_pct")
+        acc_str = f"{m['mean_end_to_end_accuracy_pct']}% (±{std}%)" if std is not None else f"{m['mean_end_to_end_accuracy_pct']}% (N/A, 1 run)"
+        fc_acc = m.get("pooled_format_compliant_accuracy_pct")
+        fc_str = f"{fc_acc}%" if fc_acc is not None else "N/A"
         lines.append(
-            f"| `{m['model_requested']}` | {m['runs_completed']} | {m['total_tasks_across_runs']} | "
-            f"{m['mean_end_to_end_accuracy_pct']}% (±{m['std_dev_across_runs_pct']}%) | "
-            f"[{ci[0]}%, {ci[1]}%] | {m['mean_latency_ms']} | {m['total_visual_mistakes']} | "
+            f"| `{m['model_requested']}` | `{m.get('model_identity_status', 'UNKNOWN')}` | {m['runs_completed']} | {m['total_tasks_across_runs']} | "
+            f"{acc_str} | {fc_str} | [{ci[0]}%, {ci[1]}%] | {m['mean_latency_ms']} | {m['total_visual_mistakes']} | "
             f"{m['total_format_errors']} | {m['total_api_or_identity_errors']} |"
         )
+
+    # Separate breakdown for dynamic routers (e.g., openrouter/free)
+    router_sections = [m for m in data.get("models_benchmarked", []) if len(m.get("by_returned_model", {})) > 1]
+    if router_sections:
+        lines.extend(["", "## Per-Returned-Model Breakdown (Dynamic Routes)", ""])
+        lines.append("| Requested Route | Actual Returned Model | Tasks | End-to-End Acc (%) | Format-Compliant Acc (%) | Visual Mistakes | Format Errors |")
+        lines.append("| :--- | :--- | :---: | :---: | :---: | :---: | :---: |")
+        for m in router_sections:
+            for rm, st in sorted(m["by_returned_model"].items()):
+                fc = f"{st['format_compliant_accuracy_pct']}%" if st.get("format_compliant_accuracy_pct") is not None else "N/A"
+                lines.append(
+                    f"| `{m['model_requested']}` | `{rm}` | {st['total']} | {st['end_to_end_accuracy_pct']}% | {fc} | {st['visual_mistakes']} | {st['format_errors']} |"
+                )
+
     content = "\n".join(lines) + "\n"
     Path(output_md).parent.mkdir(parents=True, exist_ok=True)
     Path(output_md).write_text(content, encoding="utf-8")
