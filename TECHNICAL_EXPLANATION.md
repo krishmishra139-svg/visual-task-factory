@@ -15,26 +15,25 @@
 
 A core failure mode in synthetic benchmarks is trusting generator metadata (bounding boxes, labels, or cell values) when the rendered image actually contains overlapping text, clipped bars, or heavily occluded shapes.
 
-- **Shape Counting (`shape_counting`):** Uses a blind connected-component pixel detector (`blind_detect_colored_blobs_from_pixels`) that scans raw RGB pixels without reading generator coordinates. On non-overlapping scenes it verifies exact shape+color blob counts; on overlapping scenes it verifies both distinct visible target-color regions and actual rendered pixel visibility ratios against per-difficulty thresholds (`easy: 1.00`, `medium: 0.75`, `hard: 0.55`).
+- **Shape Counting (`shape_counting`):** Uses a blind connected-component pixel detector (`blind_detect_colored_blobs_from_pixels`) that scans raw RGB pixels without reading generator coordinates. On non-overlapping scenes it verifies exact shape+color blob counts; on overlapping scenes it verifies both target-color region area and actual rendered pixel visibility ratios against per-difficulty thresholds (`easy: 1.00`, `medium: 0.75`, `hard: 0.55`).
 - **Bar Charts (`bar_chart`):** Scans rendered bar columns directly from the PNG to verify bar count, relative bar heights, and rank ordering, then crops and template-matches x-axis labels (including 45°-rotated labels on `hard` tasks).
 - **Table Lookup (`table_lookup`):** Detects the dark header band and grid rules directly from the grayscale image (correcting for skew), segments individual cells, and runs shift-aligned template OCR against headers, row SKUs, and target numeric values.
-- **Mutation Testing (`run_mutation_suite`):** Intentionally injects 13 controlled defects (off-by-one ground truth, removed objects, swapped chart labels, tied values, forced overlap, out-of-bounds boxes, altered table values, corrupted PNGs, and PNG-only 70% occlusion without touching metadata) to prove the validator catches faults rather than rubber-stamping outputs.
+- **Mutation Testing (`run_mutation_suite`):** Intentionally injects 13 controlled defects (off-by-one ground truth, removed objects, swapped chart labels, tied values, forced overlap, out-of-bounds boxes, altered table values, corrupted PNGs, validator sabotage, and PNG-only 70% occlusion without touching metadata in `MUT-13`) to prove the validator catches faults rather than rubber-stamping outputs.
 
 ---
 
-## 3. Supported Providers & Model Identity Verification
+## 3. Benchmarked Providers & Model Identity Verification
 
-The evaluation engine supports five provider adapters (`gemini`, `cloudflare`, `zai`, `mistral`, `groq`), with the primary 3-provider live benchmark using fixed models across **Google Gemini**, **Cloudflare Workers AI**, and **Z.AI** (replacing `openrouter/free`, which dynamically routed across multiple models and caused high formatting failure rates).
+The live 3× benchmark compares two fixed models across two distinct providers: **Google Gemini** and **Cloudflare Workers AI**. (`evaluator.py` also includes adapters for Z.AI, Mistral AI, and Groq; `zai/glm-4.6v-flash` was excluded from the committed live run due to upstream HTTP 429 `code: 1305` temporary service overload during testing.)
 
-| Provider | Fixed Model Evaluated | Required Env Var(s) | Identity Verification Status |
+| Provider | Fixed Model Benchmarked | Required Env Var(s) | Identity Verification Status |
 | :--- | :--- | :--- | :--- |
-| **Google Gemini** | `gemini-3.5-flash-lite` | `GEMINI_API_KEY` | `VERIFIED` (API-returned `model_version` checked) |
-| **Z.AI** | `zai/glm-4.6v-flash` | `ZAI_API_KEY` | `VERIFIED` (API-returned `model` field checked) |
-| **Cloudflare Workers AI** | `cloudflare/@cf/meta/llama-3.2-11b-vision-instruct` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | `UNVERIFIED_ENDPOINT_ONLY` (native `/ai/run/` endpoint does not echo a model ID in its JSON response) |
+| **Google Gemini** | `gemini-3.5-flash-lite` | `GEMINI_API_KEY` | `VERIFIED` (API-returned `model_version` checked against requested model) |
+| **Cloudflare Workers AI** | `cloudflare/@cf/meta/llama-3.2-11b-vision-instruct` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | `ENDPOINT_IDENTIFIED` (native `/ai/run/` endpoint routes by URL path and does not echo a model ID in its JSON body) |
 
 ---
 
-## 4. Metrics, Funnel Separation & 3× Repeatability
+## 4. Metrics, Funnel Separation & 3× Repeatability Results
 
 To prevent API outages or formatting issues from being disguised as visual reasoning errors, every report separates:
 
@@ -42,7 +41,12 @@ To prevent API outages or formatting issues from being disguised as visual reaso
 2. **Tasks Evaluated by Model** vs. **API / Identity Failures**.
 3. **Model Correct** vs. **Visual Reasoning Mistakes** vs. **Format Compliance Failures** (non-JSON or wrong-key outputs are strictly rejected, never silently coerced).
 
-**Repeatability Protocol:** Each model is evaluated across **3 runs (`runs_completed: 3`)** on the exact same 45-task stratified manifest (`15 easy / 15 medium / 15 hard`, `seed=42`). Mean accuracy and sample standard deviation (`±σ`) are computed across the 3 runs; if a single run is ever recorded (`runs_completed: 1`), variation is explicitly reported as `N/A` rather than `0.0%`.
+**Repeatability Protocol & Observed Results:** Each model was evaluated across **3 runs (`runs_completed: 3`)** on the exact same 45-task stratified manifest (`15 easy / 15 medium / 15 hard`, `seed=42`, totaling 135 task evaluations per model):
+
+- **`gemini-3.5-flash-lite` (`VERIFIED`):** 135 generated, 135 validated, 134 evaluated (1 API/ID error), 128 correct, 6 visual mistakes, 0 format errors — **95.52% (±2.23%)** model accuracy, 95% Wilson CI `[90.58%, 97.93%]`, avg latency `3047.1 ms`.
+- **`cloudflare/@cf/meta/llama-3.2-11b-vision-instruct` (`ENDPOINT_IDENTIFIED`):** 135 generated, 135 validated, 135 evaluated (0 API/ID errors), 97 correct, 38 visual mistakes, 0 format errors — **71.85% (±1.28%)** model accuracy, 95% Wilson CI `[63.74%, 78.75%]`, avg latency `1407.8 ms`.
+
+If a single run is ever recorded (`runs_completed: 1`), variation is explicitly reported as `N/A` rather than `0.0%`.
 
 ---
 
@@ -62,4 +66,4 @@ In downstream automated pipelines, visual reasoning mistakes and schema violatio
 
 - **Silent Numerical Corruption (Visual Mistakes):** Misreading a single SKU value in a financial table or miscounting occluded parts in QA introduces silent data corruption that passes downstream type checks unless caught by human review.
 - **Pipeline Breakage (Format Failures):** Returning prose or malformed JSON instead of the required `{"answer": "<value>"}` schema breaks automated parsers. Isolating format failures from visual mistakes tells engineering teams whether a model needs better prompting/structured-output enforcement or fundamentally lacks visual perception accuracy.
-- **Auditability & Reproducibility:** Archiving the exact manifest, rendered PNGs, and per-task raw model replies alongside SHA-256 hashes ensures any reported accuracy figure can be independently re-graded and verified.
+- **Auditability & Reproducibility:** Archiving the exact manifest, rendered PNGs, and per-task raw model replies alongside SHA-256 hashes in `submission_artifacts/audit_bundle/` ensures any reported accuracy figure can be independently re-graded and verified.
